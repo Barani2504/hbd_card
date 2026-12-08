@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -66,19 +65,17 @@ export function StoryOverlay({
       : `✦ Interactive 3D Birthday Story`;
 
     return (
-      <motion.section
-        key="hero-ui"
-        initial={reducedMotion ? false : { opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={reducedMotion ? undefined : { opacity: 0, y: -12 }}
-        className="pointer-events-none flex flex-1 flex-col items-center justify-between gap-4 py-2 text-center"
-      >
+      <section className="pointer-events-none flex flex-1 flex-col items-center justify-between gap-4 py-2 text-center">
         <div className="pointer-events-none max-w-2xl">
           <span className="glass-pill inline-block px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--fg)]">
             {chipLabel}
           </span>
 
-          <h1 className="mt-3 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl md:text-6xl">
+          <h1
+            tabIndex={-1}
+            data-stage-heading
+            className="mt-3 text-4xl font-extrabold leading-[1.08] tracking-tight outline-none sm:text-5xl md:text-6xl"
+          >
             {isBirthdayNow ? (
               <>
                 Happy {countdown.ageOrdinal ? `${countdown.ageOrdinal} ` : ''}Birthday,{' '}
@@ -132,7 +129,7 @@ export function StoryOverlay({
             </button>
           </div>
         </div>
-      </motion.section>
+      </section>
     );
   }
 
@@ -204,15 +201,13 @@ export function StoryOverlay({
   const ActionIcon = current.icon;
 
   return (
-    <motion.section
-      key={stage}
-      initial={reducedMotion ? false : { opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={reducedMotion ? undefined : { opacity: 0, y: -14 }}
-      className="pointer-events-none flex flex-1 flex-col items-center justify-between gap-4 py-2"
-    >
+    <section className="pointer-events-none flex flex-1 flex-col items-center justify-between gap-4 py-2">
       <div className="pointer-events-auto flex w-full max-w-xl items-center justify-between gap-2">
-        <span className="glass-pill px-3.5 py-1.5 text-xs font-semibold text-[var(--fg)]">
+        <span
+          tabIndex={-1}
+          data-stage-heading
+          className="glass-pill px-3.5 py-1.5 text-xs font-semibold text-[var(--fg)] outline-none"
+        >
           {current.stepLabel}
         </span>
         {countdown.mode === 'countdown' && (
@@ -285,6 +280,6 @@ export function StoryOverlay({
           </button>
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

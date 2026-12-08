@@ -4,6 +4,7 @@ import { Float, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { ModelWithFallback } from './ModelWithFallback';
 import {
+  ProceduralBalloonArch,
   ProceduralBalloons,
   ProceduralCake,
   ProceduralCrown,
@@ -169,12 +170,9 @@ export function CelebrationScene({
       />
 
       {/* Balloon arch backdrop */}
-      <ModelWithFallback
-        url="/models/balloon-arch.glb"
-        targetSize={5.4}
-        position={[0, -0.5, -2.9]}
-        fallback={<ProceduralBalloons scale={1.4} />}
-      />
+      <group position={[0, -0.35, -2.5]}>
+        <ProceduralBalloonArch scale={1.08} />
+      </group>
 
       {/* Main Cake + Candles */}
       <group ref={cakeGroupRef} position={[0, -0.15, 0]} onClick={onBlowTap}>
@@ -206,8 +204,8 @@ export function CelebrationScene({
       {/* Floating Balloons */}
       <Float speed={reducedMotion ? 0 : 1.5} floatIntensity={reducedMotion ? 0 : 0.45}>
         <ModelWithFallback
-          url="/models/balloons.glb"
-          targetSize={1.85}
+          url="/models/air-balloons.glb"
+          targetSize={1.95}
           position={[-2.35, 0.65, -0.3]}
           fallback={<ProceduralBalloons scale={1} />}
         />

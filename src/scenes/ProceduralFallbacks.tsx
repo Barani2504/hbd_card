@@ -169,6 +169,41 @@ export function ProceduralBalloons({ scale = 1 }: { scale?: number }) {
   );
 }
 
+const ARCH_PALETTE = ['#ff4fa3', '#7c5cff', '#ffd36e', '#55d8ff', '#8dff9f'];
+
+export function ProceduralBalloonArch({ scale = 1 }: { scale?: number }) {
+  const items = useMemo(() => {
+    const arr: Array<{ pos: [number, number, number]; r: number; color: string }> = [];
+    const total = 24;
+    for (let i = 0; i < total; i++) {
+      const t = (i / (total - 1)) * Math.PI;
+      const radius = 2.65;
+      const jitter = (i % 2 === 0 ? 1 : -1) * 0.14;
+      arr.push({
+        pos: [
+          Math.cos(t) * (radius + jitter),
+          Math.sin(t) * (radius * 0.92 + jitter) + 0.1,
+          (i % 3 - 1) * 0.18,
+        ],
+        r: 0.28 + (i % 3) * 0.04,
+        color: ARCH_PALETTE[i % ARCH_PALETTE.length],
+      });
+    }
+    return arr;
+  }, []);
+
+  return (
+    <group scale={scale}>
+      {items.map((b, idx) => (
+        <mesh key={idx} position={b.pos}>
+          <sphereGeometry args={[b.r, 18, 18]} />
+          <meshStandardMaterial color={b.color} roughness={0.22} metalness={0.08} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function ProceduralLightBulb({ lit = false, scale = 1 }: { lit?: boolean; scale?: number }) {
   return (
     <group scale={scale}>

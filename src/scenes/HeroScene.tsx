@@ -43,12 +43,9 @@ export function HeroScene({ reducedMotion }: { reducedMotion: boolean }) {
         rotationIntensity={reducedMotion ? 0 : 0.15}
         floatIntensity={reducedMotion ? 0 : 0.55}
       >
-        <ModelWithFallback
-          url="/models/balloons.glb"
-          targetSize={1.9}
-          position={[2.15, 0.5, -0.3]}
-          fallback={<ProceduralBalloons scale={1.1} />}
-        />
+        <group position={[2.15, 0.5, -0.3]}>
+          <ProceduralBalloons scale={1.1} />
+        </group>
       </Float>
 
       <Float

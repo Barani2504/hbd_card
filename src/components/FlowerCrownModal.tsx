@@ -1,5 +1,6 @@
-import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, Flower2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ExternalLink, Flower2, WifiOff } from 'lucide-react';
+import { Modal } from '../ui/Modal';
 
 export function FlowerCrownModal({
   open,
@@ -8,79 +9,76 @@ export function FlowerCrownModal({
   open: boolean;
   onClose: () => void;
 }) {
-  return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--surface-scrim)] p-4 backdrop-blur-md"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="flower-crown-title"
-          onClick={onClose}
-        >
-          <motion.div
-            initial={{ scale: 0.94, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.94, opacity: 0 }}
-            className="glass-panel relative w-full max-w-2xl overflow-hidden p-5 sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Flower2 className="h-5 w-5 text-[var(--accent-a)]" aria-hidden="true" />
-                <h2 id="flower-crown-title" className="text-lg font-bold">
-                  Birthday Flower Crown (3D Interactive)
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close Flower Crown viewer"
-                className="glass-pill touch-target inline-flex items-center justify-center p-2 text-[var(--fg)] transition hover:scale-105"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+  const [online, setOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
 
-            <div className="sketchfab-embed-wrapper overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-media)]">
-              <div className="relative aspect-[16/10] w-full">
-                <iframe
-                  title="Flower Crown"
-                  frameBorder="0"
-                  allowFullScreen
-                  allow="autoplay; fullscreen; xr-spatial-tracking"
-                  src="https://sketchfab.com/models/190976d2ce5d4091b191c6cac4ea3f67/embed"
-                  className="absolute inset-0 h-full w-full"
-                  loading="lazy"
-                />
-              </div>
-              <p className="px-3 py-2.5 text-center text-xs text-[var(--muted)]">
-                <a
-                  href="https://sketchfab.com/3d-models/flower-crown-190976d2ce5d4091b191c6cac4ea3f67"
-                  target="_blank"
-                  rel="noreferrer nofollow"
-                  className="inline-flex items-center gap-1 font-semibold text-[var(--accent-d)] underline-offset-2 hover:underline"
-                >
-                  Flower Crown <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>{' '}
-                by{' '}
-                <a
-                  href="https://sketchfab.com/bariacg"
-                  target="_blank"
-                  rel="noreferrer nofollow"
-                  className="font-semibold text-[var(--accent-d)] underline-offset-2 hover:underline"
-                >
-                  bariacg
-                </a>{' '}
-                on Sketchfab
-              </p>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+  useEffect(() => {
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Birthday Flower Crown"
+      titleId="flower-crown-title"
+      maxWidthClass="max-w-2xl"
+      icon={<Flower2 className="h-5 w-5 text-[var(--accent-a)]" aria-hidden="true" />}
+    >
+      <div className="sketchfab-embed-wrapper overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-media)]">
+        {online ? (
+          <div className="relative aspect-[16/10] w-full">
+            <iframe
+              title="Flower Crown"
+              frameBorder="0"
+              allowFullScreen
+              allow="autoplay; fullscreen; xr-spatial-tracking"
+              src="https://sketchfab.com/models/190976d2ce5d4091b191c6cac4ea3f67/embed"
+              className="absolute inset-0 h-full w-full"
+              loading="lazy"
+            />
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+            <WifiOff className="h-8 w-8 text-[var(--muted)]" aria-hidden="true" />
+            <p className="text-sm font-semibold text-[var(--fg)]">
+              You appear to be offline.
+            </p>
+            <p className="max-w-sm text-xs text-[var(--muted)]">
+              The interactive Sketchfab Flower Crown requires an internet connection — your local
+              3D birthday tiara remains available right on the Celebration stage!
+            </p>
+          </div>
+        )}
+        <p className="px-3 py-2.5 text-center text-xs text-[var(--muted)]">
+          <a
+            href="https://sketchfab.com/3d-models/flower-crown-190976d2ce5d4091b191c6cac4ea3f67"
+            target="_blank"
+            rel="noreferrer nofollow"
+            className="inline-flex items-center gap-1 font-semibold text-[var(--accent-d)] underline-offset-2 hover:underline"
+          >
+            Flower Crown <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>{' '}
+          by{' '}
+          <a
+            href="https://sketchfab.com/bariacg"
+            target="_blank"
+            rel="noreferrer nofollow"
+            className="font-semibold text-[var(--accent-d)] underline-offset-2 hover:underline"
+          >
+            bariacg
+          </a>{' '}
+          on Sketchfab
+        </p>
+      </div>
+    </Modal>
   );
 }

@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Flame,
@@ -55,13 +54,7 @@ export function CelebrationOverlay({
   const isEarlyPeek = countdown.mode === 'countdown' || countdown.isEarlyPeek;
 
   return (
-    <motion.section
-      key="celebration-ui"
-      initial={reducedMotion ? false : { opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={reducedMotion ? undefined : { opacity: 0, y: -14 }}
-      className="pointer-events-none flex flex-1 flex-col items-center justify-between gap-4 py-2 text-center"
-    >
+    <section className="pointer-events-none flex flex-1 flex-col items-center justify-between gap-4 py-2 text-center">
       <div className="pointer-events-auto flex max-w-xl flex-col items-center gap-2">
         <div className="flex flex-wrap items-center justify-center gap-2">
           {isEarlyPeek && (
@@ -77,7 +70,11 @@ export function CelebrationOverlay({
           )}
         </div>
 
-        <h2 className="glass-heading rounded-3xl px-6 py-2.5 text-2xl font-extrabold leading-tight sm:text-4xl">
+        <h2
+          tabIndex={-1}
+          data-stage-heading
+          className="glass-heading rounded-3xl px-6 py-2.5 text-2xl font-extrabold leading-tight outline-none sm:text-4xl"
+        >
           Happy {countdown.ageOrdinal ? `${countdown.ageOrdinal} ` : ''}Birthday,{' '}
           <span className="gradient-text">{name}</span>!
         </h2>
@@ -210,6 +207,6 @@ export function CelebrationOverlay({
           </button>
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

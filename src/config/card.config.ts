@@ -3,8 +3,9 @@ export type ThemeMode = 'auto' | 'light' | 'dark';
 export interface CardConfig {
   name: string;
   nickname: string;
+  senderName: string;
   birthYear: number;
-  /** ISO YYYY-MM-DD string. Leave empty ("") for Explore Mode with no countdown. */
+  /** ISO YYYY-MM-DD (or DD-MM-YYYY / MM-DD). Leave empty ("") for Explore Mode. */
   birthdayDate: string;
   /** IANA timezone identifier. Defaults to the viewer's local timezone. */
   timezone: string;
@@ -15,9 +16,9 @@ export interface CardConfig {
 }
 
 const DEFAULT_MESSAGE =
-  'Thank you for every shared laugh, every quiet kindness, and every unforgettable adventure. May this year bring you gentle mornings, bold dreams, and moments worth keeping forever.';
+  'Thank you for every shared laugh, every quiet kindness, and every unforgettable adventure, {name}. May this year bring you gentle mornings, bold dreams, and moments worth keeping forever.';
 
-const DEFAULT_SCROLL_MESSAGE = `Dear Friend,
+const DEFAULT_SCROLL_MESSAGE = `Dear {name},
 
 Sometimes a single day isn't nearly enough to celebrate everything you bring into the world — the warmth you share effortlessly, the stories we still laugh about years later, and the quiet strength you show every single day.
 
@@ -43,13 +44,40 @@ function parseBirthYear(raw: string | undefined): number {
   return Number.isFinite(parsed) && parsed > 1900 && parsed < 2100 ? parsed : 1996;
 }
 
+export function formatMessageTemplate(template: string, name: string): string {
+  const safeName = name.trim() || 'Friend';
+  return template.replace(/\\n/g, '\n').replace(/\{name\}/gi, safeName);
+}
+
+/**
+ * Returns the canonical URL stripped of preview/test query parameters (`preview`, `date`, `name`)
+ * and `#party` hash so shared links stay clean.
+ */
+export function getCanonicalShareUrl(href?: string): string {
+  const raw =
+    href ?? (typeof window !== 'undefined' ? window.location.href : 'https://example.com/');
+  try {
+    const url = new URL(raw);
+    url.searchParams.delete('preview');
+    url.searchParams.delete('date');
+    url.searchParams.delete('name');
+    if (url.hash === '#party') {
+      url.hash = '';
+    }
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
 /**
  * Base runtime configuration.
- * Keep `birthdayDate` empty ("") by default; override via VITE_BIRTHDAY_DATE or edit here later.
+ * Keep `birthdayDate` empty ("") by default; override via VITE_BIRTHDAY_DATE or public/card.config.json later.
  */
 export const baseCardConfig: CardConfig = {
   name: import.meta.env.VITE_RECIPIENT_NAME?.trim() || 'Friend',
   nickname: import.meta.env.VITE_NICKNAME?.trim() || 'Buddy',
+  senderName: import.meta.env.VITE_SENDER_NAME?.trim() || 'Your Friends',
   birthYear: parseBirthYear(import.meta.env.VITE_BIRTH_YEAR),
   birthdayDate: import.meta.env.VITE_BIRTHDAY_DATE?.trim() || '',
   timezone: import.meta.env.VITE_TIMEZONE?.trim() || resolveLocalTimezone(),
@@ -59,9 +87,10 @@ export const baseCardConfig: CardConfig = {
   theme: parseTheme(import.meta.env.VITE_THEME?.trim()),
 };
 
-export function resolveRuntimeConfig(search = ''): {
+export function resolveRuntimeConfig(search = '', hash = ''): {
   config: CardConfig;
-  forceParty: boolean;
+  queryPreview: boolean;
+  hashPreview: boolean;
 } {
   const params = new URLSearchParams(search);
   const dateParam = params.get('date');
@@ -76,10 +105,9 @@ export function resolveRuntimeConfig(search = ''): {
         : baseCardConfig.birthdayDate;
 
   const name = nameParam?.trim() ? nameParam.trim() : baseCardConfig.name;
-  const forceParty =
-    previewParam === '1' ||
-    previewParam === 'true' ||
-    (typeof window !== 'undefined' && window.location.hash === '#party');
+  const queryPreview = previewParam === '1' || previewParam === 'true';
+  const currentHash = hash || (typeof window !== 'undefined' ? window.location.hash : '');
+  const hashPreview = currentHash === '#party';
 
   return {
     config: {
@@ -87,6 +115,7 @@ export function resolveRuntimeConfig(search = ''): {
       name,
       birthdayDate,
     },
-    forceParty,
+    queryPreview,
+    hashPreview,
   };
 }

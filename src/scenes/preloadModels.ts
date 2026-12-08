@@ -1,5 +1,5 @@
 import { useGLTF } from '@react-three/drei';
-import { CRITICAL_MODEL_URLS, MODEL_ASSETS } from '../config/assets.manifest';
+import { CRITICAL_MODEL_URLS, GLB_ASSETS } from '../config/assets.manifest';
 import type { StageId } from './sceneTypes';
 
 useGLTF.setDecoderPath('/draco/');
@@ -17,7 +17,7 @@ export function preloadModelsForStage(stage: StageId) {
       : (cb: () => void) => window.setTimeout(cb, 250);
 
   schedule(() => {
-    for (const asset of MODEL_ASSETS) {
+    for (const asset of GLB_ASSETS) {
       if (asset.preloadForStages?.includes(stage)) {
         useGLTF.preload(asset.url);
       }

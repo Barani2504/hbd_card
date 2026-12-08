@@ -7,12 +7,17 @@ export interface ModelAssetEntry {
   author: string;
   sourceUrl: string;
   license: string;
-  modified: string;
+  modified?: string;
+  kind: 'glb' | 'embed' | 'procedural';
   critical?: boolean;
   preloadForStages?: StageId[];
 }
 
-export const MODEL_ASSETS: ModelAssetEntry[] = [
+/**
+ * Single source of truth for all 3D models, embeds, and audio credits.
+ * Run `npm run sync:credits` after editing to regenerate `public/models/CREDITS.md`.
+ */
+export const ASSET_MANIFEST: ModelAssetEntry[] = [
   {
     id: 'gift-box',
     url: '/models/gift-box.glb',
@@ -21,6 +26,7 @@ export const MODEL_ASSETS: ModelAssetEntry[] = [
     sourceUrl: 'https://sketchfab.com/3d-models/gift-f3d8abcd3b9442f39a9a2017d59b26a1',
     license: 'CC-BY-4.0',
     modified: 'compressed/simplified',
+    kind: 'glb',
     critical: true,
     preloadForStages: ['hero', 'hallway', 'gift'],
   },
@@ -32,6 +38,7 @@ export const MODEL_ASSETS: ModelAssetEntry[] = [
     sourceUrl: 'https://sketchfab.com/3d-models/air-baloons-53da1c66ca944ed4a5fc1687f97fc7e7',
     license: 'CC-BY-4.0',
     modified: 'compressed/simplified',
+    kind: 'glb',
     critical: true,
     preloadForStages: ['hero', 'celebration'],
   },
@@ -43,6 +50,7 @@ export const MODEL_ASSETS: ModelAssetEntry[] = [
     sourceUrl: 'https://sketchfab.com/3d-models/hps-light-bulb-12f1f70b679640ce8ce8295100f5e3f0',
     license: 'CC-BY-4.0',
     modified: 'compressed/simplified',
+    kind: 'glb',
     preloadForStages: ['hero', 'dark-room'],
   },
   {
@@ -53,6 +61,7 @@ export const MODEL_ASSETS: ModelAssetEntry[] = [
     sourceUrl: 'https://sketchfab.com/3d-models/childs-room-night-house-room-61cba61b285f40b9a2740155e5510c50',
     license: 'CC-BY-4.0',
     modified: 'compressed/simplified',
+    kind: 'glb',
     preloadForStages: ['dark-room', 'empty-room'],
   },
   {
@@ -63,6 +72,7 @@ export const MODEL_ASSETS: ModelAssetEntry[] = [
     sourceUrl: 'https://sketchfab.com/3d-models/simple-wooden-door-19e6a54d3d14466a9099d58c71619d5a',
     license: 'CC-BY-4.0',
     modified: 'compressed/simplified',
+    kind: 'glb',
     preloadForStages: ['dark-room', 'empty-room', 'hallway'],
   },
   {
@@ -73,6 +83,7 @@ export const MODEL_ASSETS: ModelAssetEntry[] = [
     sourceUrl: 'https://sketchfab.com/3d-models/character-ghost-1d008085494f47fb81e408b506025d0d',
     license: 'CC-BY-4.0',
     modified: 'compressed/simplified',
+    kind: 'glb',
     preloadForStages: ['empty-room', 'hallway'],
   },
   {
@@ -83,29 +94,29 @@ export const MODEL_ASSETS: ModelAssetEntry[] = [
     sourceUrl: 'https://sketchfab.com/3d-models/simple-tiara-d5a5bf3014c24780b619580aaf8b0793',
     license: 'CC-BY-4.0',
     modified: 'compressed/simplified',
+    kind: 'glb',
+    critical: true,
     preloadForStages: ['gift', 'celebration', 'letter', 'finale'],
   },
   {
-    id: 'balloons',
-    url: '/models/balloons.glb',
-    title: 'Colorful Balloons',
-    author: 'assetfactory',
-    sourceUrl: 'https://sketchfab.com/3d-models/colorful-balloons-27200b6b364f45c085c5e99b891fa5c6',
-    license: 'Sketchfab Standard',
-    modified: 'compressed/simplified',
-    critical: true,
-    preloadForStages: ['hero', 'gift', 'celebration'],
+    id: 'procedural-cake-arch',
+    url: '',
+    title: 'Procedural Multi-Tier Birthday Cake & Balloon Arch',
+    author: 'Built-in Three.js Geometry',
+    sourceUrl: 'https://github.com/mrdoob/three.js',
+    license: 'CC0-1.0',
+    kind: 'procedural',
   },
   {
-    id: 'balloon-arch',
-    url: '/models/balloon-arch.glb',
-    title: 'Balloon Arch',
-    author: 'NightmareBunny_Officiel',
-    sourceUrl: 'https://sketchfab.com/3d-models/balloon-arch-95c3d09a6515445db1b0280ce71372c8',
-    license: 'Sketchfab Standard',
-    modified: 'compressed/simplified',
-    preloadForStages: ['gift', 'celebration'],
+    id: 'flower-crown-embed',
+    url: 'https://sketchfab.com/models/190976d2ce5d4091b191c6cac4ea3f67/embed',
+    title: 'Flower Crown (Online Interactive Embed)',
+    author: 'bariacg',
+    sourceUrl: 'https://sketchfab.com/3d-models/flower-crown-190976d2ce5d4091b191c6cac4ea3f67',
+    license: 'Sketchfab Embed',
+    kind: 'embed',
   },
 ];
 
-export const CRITICAL_MODEL_URLS = MODEL_ASSETS.filter((m) => m.critical).map((m) => m.url);
+export const GLB_ASSETS = ASSET_MANIFEST.filter((a) => a.kind === 'glb');
+export const CRITICAL_MODEL_URLS = GLB_ASSETS.filter((m) => m.critical).map((m) => m.url);

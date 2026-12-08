@@ -34,6 +34,17 @@ import { Fallback2D } from './components/Fallback2D';
 
 const LazyBirthdayCanvas = lazy(() => import('./scenes/BirthdayCanvas'));
 
+const STAGE_LABELS: Record<StageId, string> = {
+  hero: 'Welcome Hero Stage',
+  'dark-room': 'Chapter 1: The Dark Room',
+  'empty-room': 'Chapter 2: The Empty Room',
+  hallway: 'Chapter 3: The Spooky Hallway',
+  gift: 'Chapter 4: The Surprise Gift',
+  celebration: 'Birthday Celebration and Candles',
+  letter: 'Birthday Letter',
+  finale: 'Make a Wish Finale',
+};
+
 class CanvasErrorBoundary extends Component<
   { fallback: ReactNode; children: ReactNode },
   { hasError: boolean }
@@ -51,21 +62,35 @@ class CanvasErrorBoundary extends Component<
 }
 
 export default function App() {
-  const [{ config, forceParty }] = useState(() =>
-    resolveRuntimeConfig(typeof window !== 'undefined' ? window.location.search : '')
+  const [{ config, queryPreview, hashPreview: initialHashPreview }] = useState(() =>
+    resolveRuntimeConfig(
+      typeof window !== 'undefined' ? window.location.search : '',
+      typeof window !== 'undefined' ? window.location.hash : ''
+    )
   );
 
-  const [hashForce, setHashForce] = useState(
-    () => typeof window !== 'undefined' && window.location.hash === '#party'
+  const [hashForce, setHashForce] = useState(initialHashPreview);
+  const [stage, setStage] = useState<StageId>(() =>
+    queryPreview || initialHashPreview ? 'celebration' : 'hero'
   );
 
   useEffect(() => {
-    const onHash = () => setHashForce(window.location.hash === '#party');
+    const onHash = () => {
+      const nextHashParty = window.location.hash === '#party';
+      setHashForce((prev) => {
+        if (prev && !nextHashParty && !queryPreview) {
+          setStage('hero');
+        } else if (!prev && nextHashParty) {
+          setStage('celebration');
+        }
+        return nextHashParty;
+      });
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  }, [queryPreview]);
 
-  const effectiveForceParty = forceParty || hashForce;
+  const effectiveForceParty = queryPreview || hashForce;
 
   const countdown = useCoarseCardMode({
     birthdayDate: config.birthdayDate,
@@ -85,9 +110,6 @@ export default function App() {
   const [assetsReady, setAssetsReady] = useState(false);
   const [webglLost, setWebglLost] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const [stage, setStage] = useState<StageId>(() =>
-    effectiveForceParty ? 'celebration' : 'hero'
-  );
 
   const [lightsOn, setLightsOn] = useState(false);
   const [doorOpen, setDoorOpen] = useState(false);
@@ -97,6 +119,8 @@ export default function App() {
   flamesLitRef.current = flamesLit;
   const [burstSignal, setBurstSignal] = useState(0);
   const [flowerCrownOpen, setFlowerCrownOpen] = useState(false);
+  const [childModalOpen, setChildModalOpen] = useState(false);
+  const [midnightToast, setMidnightToast] = useState(false);
 
   const fireConfetti = useCallback(() => {
     setBurstSignal((s) => s + 1);
@@ -143,16 +167,21 @@ export default function App() {
     }
   }, [gatePassed, stage, audio]);
 
-  // Trigger confetti automatically if midnight countdown flips into celebration
+  // Midnight rollover: auto-navigate only on Loader or Hero; otherwise show non-blocking toast
   const [prevMode, setPrevMode] = useState(countdown.mode);
   useEffect(() => {
     if (prevMode === 'countdown' && countdown.mode === 'celebration') {
-      setStage('celebration');
-      setFlamesLit(true);
-      fireConfetti();
+      if (!gatePassed || stage === 'hero') {
+        setStage('celebration');
+        setFlamesLit(true);
+        if (gatePassed) fireConfetti();
+      } else {
+        setMidnightToast(true);
+        audio.playSfx('chime');
+      }
     }
     setPrevMode(countdown.mode);
-  }, [countdown.mode, prevMode, fireConfetti]);
+  }, [countdown.mode, prevMode, gatePassed, stage, fireConfetti, audio]);
 
   const handleProgress = useCallback((percent: number, active: boolean) => {
     setLoadProgress((prev) => Math.max(prev, percent));
@@ -207,17 +236,36 @@ export default function App() {
     }
   }, [stage]);
 
-  // Keyboard navigation (ArrowLeft / ArrowRight when no modal is open)
+  // Keyboard navigation (disabled when any modal is open or inside scrollable/input areas)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!gatePassed || flowerCrownOpen) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (!gatePassed || flowerCrownOpen || childModalOpen) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.closest?.('[data-scroll-area="true"]')
+      ) {
+        return;
+      }
       if (e.key === 'ArrowRight') goNext();
       else if (e.key === 'ArrowLeft') goBack();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gatePassed, flowerCrownOpen, goNext, goBack]);
+  }, [gatePassed, flowerCrownOpen, childModalOpen, goNext, goBack]);
+
+  // Focus active stage heading on stage transition after gate is passed
+  useEffect(() => {
+    if (!gatePassed || flowerCrownOpen || childModalOpen) return;
+    const raf = requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>('[data-stage-heading]');
+      heading?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [stage, gatePassed, flowerCrownOpen, childModalOpen]);
 
   const handleToggleLights = useCallback(() => {
     setLightsOn(true);
@@ -420,11 +468,11 @@ export default function App() {
               <LetterOverlay
                 name={config.name}
                 nickname={config.nickname}
+                senderName={config.senderName}
                 message={config.message}
                 scrollMessage={config.scrollMessage}
                 photoUrl={config.photoUrl}
                 webglActive={webglSupported && !webglLost}
-                reducedMotion={reducedMotion}
                 onBack={goBack}
                 onNext={() => goToStage('finale')}
               />
@@ -434,18 +482,55 @@ export default function App() {
               <FinaleOverlay
                 name={config.name}
                 countdown={countdown}
-                reducedMotion={reducedMotion}
                 onMakeWish={() => {
                   setFlamesLit(true);
                   fireConfetti();
                 }}
                 onReplay={handleReplay}
                 onOpenFlowerCrown={() => setFlowerCrownOpen(true)}
+                onModalChange={setChildModalOpen}
               />
             )}
           </motion.div>
         </AnimatePresence>
       </main>
+
+      {/* Global polite live region announcing stage transitions */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {gatePassed ? STAGE_LABELS[stage] : ''}
+      </div>
+
+      {/* Non-blocking Midnight Rollover Toast */}
+      {midnightToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-auto glass-panel fixed bottom-5 right-5 z-40 flex items-center gap-3 px-4 py-3 text-sm shadow-xl"
+        >
+          <span className="font-semibold text-[var(--fg)]">It&apos;s time! Celebrate now</span>
+          <button
+            type="button"
+            onClick={() => {
+              setMidnightToast(false);
+              setFlamesLit(true);
+              goToStage('celebration');
+              fireConfetti();
+            }}
+            className="touch-target rounded-full px-3.5 py-1.5 text-xs font-semibold text-white"
+            style={{ background: 'linear-gradient(100deg, var(--accent-a), var(--accent-b))' }}
+          >
+            Celebrate
+          </button>
+          <button
+            type="button"
+            onClick={() => setMidnightToast(false)}
+            aria-label="Dismiss midnight notification"
+            className="glass-pill touch-target px-2.5 py-1 text-xs font-semibold text-[var(--muted)]"
+          >
+            Later
+          </button>
+        </div>
+      )}
 
       {/* Loader & Gesture Audio Gate */}
       <AnimatePresence>
