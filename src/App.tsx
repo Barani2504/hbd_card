@@ -13,7 +13,7 @@ import { AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import { resolveRuntimeConfig } from './config/card.config';
-import { useCountdown } from './hooks/useCountdown';
+import { useCoarseCardMode } from './hooks/useCountdown';
 import { useTheme } from './hooks/useTheme';
 import { useAudioEngine } from './hooks/useAudioEngine';
 import { useBlowDetector } from './hooks/useBlowDetector';
@@ -67,7 +67,7 @@ export default function App() {
 
   const effectiveForceParty = forceParty || hashForce;
 
-  const countdown = useCountdown({
+  const countdown = useCoarseCardMode({
     birthdayDate: config.birthdayDate,
     birthYear: config.birthYear,
     timeZone: config.timezone,
@@ -93,6 +93,8 @@ export default function App() {
   const [doorOpen, setDoorOpen] = useState(false);
   const [giftUnwrapped, setGiftUnwrapped] = useState(false);
   const [flamesLit, setFlamesLit] = useState(true);
+  const flamesLitRef = useRef(flamesLit);
+  flamesLitRef.current = flamesLit;
   const [burstSignal, setBurstSignal] = useState(0);
   const [flowerCrownOpen, setFlowerCrownOpen] = useState(false);
 
@@ -111,18 +113,29 @@ export default function App() {
   }, [audio, reducedMotion]);
 
   const handleBlowOut = useCallback(() => {
+    if (!flamesLitRef.current) return;
+    flamesLitRef.current = false;
     setFlamesLit(false);
     audio.playSfx('blow');
     window.setTimeout(() => fireConfetti(), 220);
   }, [audio, fireConfetti]);
 
-  const blowDetector = useBlowDetector(handleBlowOut);
+  const blowDetector = useBlowDetector(handleBlowOut, audio.setDucking);
+  const { stopListening: stopMicListening } = blowDetector;
 
-  // Sync ambient music mood with active stage
+  // Stop listening on stage change away from celebration
+  useEffect(() => {
+    if (stage !== 'celebration') {
+      stopMicListening();
+    }
+  }, [stage, stopMicListening]);
+
+  // Sync ambient music mood + hallway spooky SFX with active stage
   useEffect(() => {
     if (!gatePassed) return;
     if (stage === 'hallway') {
       audio.setAmbientMood('spooky');
+      audio.playSfx('spooky');
     } else if (stage === 'celebration' || stage === 'finale') {
       audio.setAmbientMood('party');
     } else {
@@ -342,6 +355,10 @@ export default function App() {
               stage={stage}
               name={config.name}
               nickname={config.nickname}
+              birthdayDate={config.birthdayDate}
+              birthYear={config.birthYear}
+              timeZone={config.timezone}
+              forceParty={effectiveForceParty}
               countdown={countdown}
               lightsOn={lightsOn}
               doorOpen={doorOpen}
@@ -369,6 +386,9 @@ export default function App() {
             <CelebrationOverlay
               name={config.name}
               birthYear={config.birthYear}
+              birthdayDate={config.birthdayDate}
+              timeZone={config.timezone}
+              forceParty={effectiveForceParty}
               countdown={countdown}
               flamesLit={flamesLit}
               blowStatus={blowDetector.status}

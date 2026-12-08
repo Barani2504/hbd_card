@@ -16,6 +16,9 @@ import { CountdownHUD } from './CountdownHUD';
 interface CelebrationOverlayProps {
   name: string;
   birthYear: number;
+  birthdayDate: string;
+  timeZone: string;
+  forceParty: boolean;
   countdown: CountdownEvaluation;
   flamesLit: boolean;
   blowStatus: BlowStatus;
@@ -33,6 +36,9 @@ interface CelebrationOverlayProps {
 export function CelebrationOverlay({
   name,
   birthYear,
+  birthdayDate,
+  timeZone,
+  forceParty,
   countdown,
   flamesLit,
   blowStatus,
@@ -77,7 +83,14 @@ export function CelebrationOverlay({
         </h2>
 
         {isEarlyPeek && countdown.hasDate && (
-          <CountdownHUD countdown={countdown} compact reducedMotion={reducedMotion} />
+          <CountdownHUD
+            birthdayDate={birthdayDate}
+            birthYear={birthYear}
+            timeZone={timeZone}
+            forceParty={forceParty}
+            compact
+            reducedMotion={reducedMotion}
+          />
         )}
       </div>
 

@@ -16,6 +16,10 @@ interface StoryOverlayProps {
   stage: StageId;
   name: string;
   nickname: string;
+  birthdayDate: string;
+  birthYear: number;
+  timeZone: string;
+  forceParty: boolean;
   countdown: CountdownEvaluation;
   lightsOn: boolean;
   doorOpen: boolean;
@@ -35,6 +39,10 @@ export function StoryOverlay({
   stage,
   name,
   nickname,
+  birthdayDate,
+  birthYear,
+  timeZone,
+  forceParty,
   countdown,
   lightsOn,
   doorOpen,
@@ -92,7 +100,13 @@ export function StoryOverlay({
 
         <div className="pointer-events-none flex w-full max-w-xl flex-col items-center gap-4">
           <div className="pointer-events-auto w-full">
-            <CountdownHUD countdown={countdown} reducedMotion={reducedMotion} />
+            <CountdownHUD
+              birthdayDate={birthdayDate}
+              birthYear={birthYear}
+              timeZone={timeZone}
+              forceParty={forceParty}
+              reducedMotion={reducedMotion}
+            />
           </div>
 
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
@@ -202,7 +216,14 @@ export function StoryOverlay({
           {current.stepLabel}
         </span>
         {countdown.mode === 'countdown' && (
-          <CountdownHUD countdown={countdown} compact reducedMotion={reducedMotion} />
+          <CountdownHUD
+            birthdayDate={birthdayDate}
+            birthYear={birthYear}
+            timeZone={timeZone}
+            forceParty={forceParty}
+            compact
+            reducedMotion={reducedMotion}
+          />
         )}
       </div>
 

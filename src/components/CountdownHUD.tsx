@@ -1,7 +1,16 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { pad2, type CountdownEvaluation } from '../lib/timer';
+import { pad2 } from '../lib/timer';
+import { useCountdown } from '../hooks/useCountdown';
 
-function AnimatedDigit({ value, label, reducedMotion }: { value: string; label: string; reducedMotion: boolean }) {
+function AnimatedDigit({
+  value,
+  label,
+  reducedMotion,
+}: {
+  value: string;
+  label: string;
+  reducedMotion: boolean;
+}) {
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--line)] bg-white/10 px-2 py-3 sm:px-3 sm:py-4">
       <div className="relative h-10 overflow-hidden sm:h-12">
@@ -26,15 +35,27 @@ function AnimatedDigit({ value, label, reducedMotion }: { value: string; label: 
 }
 
 export function CountdownHUD({
-  countdown,
+  birthdayDate,
+  birthYear,
+  timeZone,
+  forceParty = false,
   compact = false,
   reducedMotion = false,
 }: {
-  countdown: CountdownEvaluation;
+  birthdayDate: string;
+  birthYear: number;
+  timeZone: string;
+  forceParty?: boolean;
   compact?: boolean;
   reducedMotion?: boolean;
 }) {
-  // Empty birthdayDate -> completely hide timer; show tiny dev-only note
+  const countdown = useCountdown({
+    birthdayDate,
+    birthYear,
+    timeZone,
+    forceParty,
+  });
+
   if (!countdown.hasDate || !countdown.isValidDate) {
     if (import.meta.env.DEV) {
       return (
@@ -46,7 +67,6 @@ export function CountdownHUD({
     return null;
   }
 
-  // When birthdayDate is today or past (and not early peek), celebration HUD handles display
   if (countdown.mode === 'celebration' && !countdown.isEarlyPeek) {
     return null;
   }

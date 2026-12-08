@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export type SfxName = 'switch' | 'door' | 'spooky' | 'gift' | 'blow' | 'confetti' | 'chime';
 export type AmbientMood = 'none' | 'calm' | 'spooky' | 'party';
 
 const MUTE_KEY = 'hbd-muted';
+const BASE_MASTER_GAIN = 0.45;
+const DUCKED_MASTER_GAIN = 0.07;
 
-// Gentle Happy Birthday melody in F major (Hz, duration beats)
 const HBD_NOTES: Array<[number, number]> = [
   [261.63, 0.45],
   [261.63, 0.25],
@@ -43,6 +44,7 @@ export function useAudioEngine() {
   const loopTimerRef = useRef<number | null>(null);
   const noteIdxRef = useRef(0);
   const moodRef = useRef<AmbientMood>('none');
+  const duckedRef = useRef(false);
 
   const [unlocked, setUnlocked] = useState(false);
   const [muted, setMuted] = useState<boolean>(() => {
@@ -52,6 +54,19 @@ export function useAudioEngine() {
       return false;
     }
   });
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+
+  const syncMasterGain = useCallback(() => {
+    if (masterRef.current && ctxRef.current) {
+      const target = mutedRef.current
+        ? 0
+        : duckedRef.current
+          ? DUCKED_MASTER_GAIN
+          : BASE_MASTER_GAIN;
+      masterRef.current.gain.setTargetAtTime(target, ctxRef.current.currentTime, 0.06);
+    }
+  }, []);
 
   const ensureContext = useCallback(() => {
     if (typeof window === 'undefined') return null;
@@ -63,52 +78,60 @@ export function useAudioEngine() {
     if (!ctxRef.current) {
       const ctx = new AudioCtx();
       const master = ctx.createGain();
-      master.gain.value = muted ? 0 : 0.45;
+      master.gain.value = mutedRef.current ? 0 : BASE_MASTER_GAIN;
       master.connect(ctx.destination);
       ctxRef.current = ctx;
       masterRef.current = master;
     }
     return ctxRef.current;
-  }, [muted]);
+  }, []);
 
   useEffect(() => {
-    if (masterRef.current && ctxRef.current) {
-      masterRef.current.gain.setTargetAtTime(muted ? 0 : 0.45, ctxRef.current.currentTime, 0.05);
-    }
+    mutedRef.current = muted;
+    syncMasterGain();
     try {
       localStorage.setItem(MUTE_KEY, String(muted));
     } catch {
       // ignore
     }
-  }, [muted]);
+  }, [muted, syncMasterGain]);
+
+  const setDucking = useCallback(
+    (duck: boolean) => {
+      duckedRef.current = duck;
+      syncMasterGain();
+    },
+    [syncMasterGain]
+  );
 
   const unlock = useCallback(
     async (startMuted = false) => {
-      if (startMuted) {
-        setMuted(true);
-        setUnlocked(true);
-        return;
-      }
+      mutedRef.current = startMuted;
+      setMuted(startMuted);
       const ctx = ensureContext();
-      if (ctx && ctx.state === 'suspended') {
+      if (!startMuted && ctx && ctx.state === 'suspended') {
         try {
           await ctx.resume();
         } catch {
           // ignore autoplay error
         }
       }
+      syncMasterGain();
       setUnlocked(true);
     },
-    [ensureContext]
+    [ensureContext, syncMasterGain]
   );
 
   const toggleMute = useCallback(() => {
-    setMuted((m) => !m);
+    const nextMuted = !mutedRef.current;
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
     const ctx = ensureContext();
-    if (ctx && ctx.state === 'suspended') {
+    if (!nextMuted && ctx && ctx.state === 'suspended') {
       void ctx.resume();
     }
-  }, [ensureContext]);
+    syncMasterGain();
+  }, [ensureContext, syncMasterGain]);
 
   const playTone = useCallback(
     (
@@ -120,7 +143,7 @@ export function useAudioEngine() {
     ) => {
       const ctx = ctxRef.current;
       const master = masterRef.current;
-      if (!ctx || !master || muted || ctx.state !== 'running') return;
+      if (!ctx || !master || mutedRef.current || ctx.state !== 'running') return;
 
       const t0 = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
@@ -138,14 +161,14 @@ export function useAudioEngine() {
       osc.start(t0);
       osc.stop(t0 + duration + 0.03);
     },
-    [muted]
+    []
   );
 
   const playSfx = useCallback(
     (name: SfxName) => {
       const ctx = ctxRef.current;
       const master = masterRef.current;
-      if (!ctx || !master || muted || ctx.state !== 'running') return;
+      if (!ctx || !master || mutedRef.current || ctx.state !== 'running') return;
 
       switch (name) {
         case 'switch': {
@@ -180,7 +203,6 @@ export function useAudioEngine() {
           break;
         }
         case 'blow': {
-          // Soft filtered white noise whoosh
           const len = Math.floor(ctx.sampleRate * 0.45);
           const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
           const data = buffer.getChannelData(0);
@@ -213,7 +235,7 @@ export function useAudioEngine() {
         }
       }
     },
-    [muted, playTone]
+    [playTone]
   );
 
   const stopAmbient = useCallback(() => {
@@ -235,7 +257,7 @@ export function useAudioEngine() {
         if (moodRef.current === 'none') return;
         let waitMs = 950;
 
-        if (!document.hidden && !muted && ctxRef.current?.state === 'running') {
+        if (!document.hidden && !mutedRef.current && ctxRef.current?.state === 'running') {
           if (moodRef.current === 'party') {
             const [freq, beats] = HBD_NOTES[noteIdxRef.current % HBD_NOTES.length];
             playTone(freq, beats * 0.85, 'triangle', 0.11, 0);
@@ -260,7 +282,7 @@ export function useAudioEngine() {
 
       loopTimerRef.current = window.setTimeout(step, 350);
     },
-    [muted, playTone, stopAmbient]
+    [playTone, stopAmbient]
   );
 
   useEffect(() => {
@@ -272,12 +294,16 @@ export function useAudioEngine() {
     };
   }, [stopAmbient]);
 
-  return {
-    unlocked,
-    muted,
-    unlock,
-    toggleMute,
-    playSfx,
-    setAmbientMood,
-  };
+  return useMemo(
+    () => ({
+      unlocked,
+      muted,
+      unlock,
+      toggleMute,
+      playSfx,
+      setAmbientMood,
+      setDucking,
+    }),
+    [unlocked, muted, unlock, toggleMute, playSfx, setAmbientMood, setDucking]
+  );
 }

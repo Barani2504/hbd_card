@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, type RefObject } from 'react';
+import { memo, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   CameraControls,
@@ -144,7 +144,7 @@ export interface BirthdayCanvasProps {
   onProgress: (percent: number, active: boolean) => void;
 }
 
-export default function BirthdayCanvas({
+const BirthdayCanvas = memo(function BirthdayCanvas({
   stage,
   isDark,
   lightsOn,
@@ -319,4 +319,6 @@ export default function BirthdayCanvas({
       </Canvas>
     </div>
   );
-}
+});
+
+export default BirthdayCanvas;
