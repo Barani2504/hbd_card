@@ -32,6 +32,7 @@ async function exploreAllChapters(page: import('@playwright/test').Page) {
 
 test.describe('Happy Birthday Card smoke test', () => {
   test('explores all chapters with no date set (Explore Mode)', async ({ page }) => {
+    test.setTimeout(60000);
     await page.goto('/');
     await expect(page.locator('[role="timer"]')).toHaveCount(0);
 

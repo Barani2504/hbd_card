@@ -25,6 +25,7 @@ interface CelebrationOverlayProps {
   countdown: CountdownEvaluation;
   flamesLit: boolean;
   blowStatus: BlowStatus;
+  blowLevel?: number;
   reducedMotion: boolean;
   onStartMicBlow: () => void;
   onTapBlow: () => void;
@@ -44,6 +45,7 @@ export function CelebrationOverlay({
   countdown,
   flamesLit,
   blowStatus,
+  blowLevel = 0,
   reducedMotion,
   onStartMicBlow,
   onTapBlow,
@@ -101,9 +103,23 @@ export function CelebrationOverlay({
         </p>
 
         {blowStatus === 'listening' && flamesLit && (
-          <p className="mt-1 text-xs font-semibold text-[var(--accent-d)]">
-            {CELEBRATION_COPY.micListening} (watch the glow ring around the cake!)
-          </p>
+          <div className="mt-2 space-y-1.5">
+            <p className="text-xs font-semibold text-[var(--accent-d)]">
+              {CELEBRATION_COPY.micListening} (blow gently toward your mic!)
+            </p>
+            <div
+              aria-hidden="true"
+              className="mx-auto h-1.5 w-44 overflow-hidden rounded-full bg-[var(--surface-track)]"
+            >
+              <div
+                className="h-full rounded-full transition-[width] duration-75"
+                style={{
+                  width: `${Math.max(8, Math.round(blowLevel * 100))}%`,
+                  background: 'linear-gradient(90deg, var(--accent-d), var(--accent-a))',
+                }}
+              />
+            </div>
+          </div>
         )}
 
         {(blowStatus === 'denied' || blowStatus === 'unsupported') && flamesLit && (

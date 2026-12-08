@@ -542,6 +542,7 @@ export default function App() {
                 countdown={countdown}
                 flamesLit={flamesLit}
                 blowStatus={blowDetector.status}
+                blowLevel={blowDetector.level}
                 reducedMotion={reducedMotion}
                 onStartMicBlow={blowDetector.startListening}
                 onTapBlow={handleBlowOut}
