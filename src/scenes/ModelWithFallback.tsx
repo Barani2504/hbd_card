@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html, useGLTF } from '@react-three/drei';
 import { easing } from 'maath';
 import * as THREE from 'three';
+import { clone as cloneSkinnedScene } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 useGLTF.setDecoderPath('/draco/');
 
@@ -75,9 +76,17 @@ function NormalizedGlb({
   targetColorRef.current.set(emissiveTint || '#000000');
   targetIntensityRef.current = emissiveIntensity;
 
-  // Clone scene & materials ONCE per url/targetSize/centerY — never rebuild on emissive toggles
+  // Clone scene (re-binding skeletons for SkinnedMeshes) & materials ONCE per url/targetSize/centerY
   const normalized = useMemo(() => {
-    const clone = gltf.scene.clone(true);
+    const clone = cloneSkinnedScene(gltf.scene);
+    clone.updateMatrixWorld(true);
+    clone.traverse((child) => {
+      const skinned = child as THREE.SkinnedMesh;
+      if (skinned.isSkinnedMesh) {
+        skinned.skeleton?.update();
+        skinned.computeBoundingBox();
+      }
+    });
     const box = new THREE.Box3().setFromObject(clone);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();

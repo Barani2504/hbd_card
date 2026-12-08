@@ -25,7 +25,7 @@ const CAMERA_PRESETS: Record<StageId, { pos: [number, number, number]; target: [
   hero: { pos: [0, 1.7, 7.1], target: [0, 0.25, 0] },
   'dark-room': { pos: [0, 0.5, 4.6], target: [0, 0.35, 0] },
   'empty-room': { pos: [2.4, 1.35, 3.2], target: [-2.4, 0.45, -0.35] },
-  hallway: { pos: [0.1, 0.9, 5.2], target: [0, 0.2, 0] },
+  hallway: { pos: [0.05, 1.05, 5.8], target: [0.05, 0.25, 0] },
   gift: { pos: [1.5, 1.35, 4.1], target: [-0.35, -0.05, 0] },
   celebration: { pos: [0, 1.45, 5.1], target: [0, -0.25, -0.15] },
   letter: { pos: [0, 1.0, 6.0], target: [0, 0.2, 0] },

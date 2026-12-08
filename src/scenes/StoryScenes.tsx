@@ -108,8 +108,8 @@ export function StoryScenes({
     }
 
     if (ghostRef.current && !reducedMotion) {
-      ghostRef.current.position.y = 0.02 + Math.sin(t * 2.1) * 0.14;
-      ghostRef.current.rotation.y = Math.sin(t * 0.9) * 0.25;
+      ghostRef.current.position.y = 0.16 + Math.sin(t * 2.1) * 0.08;
+      ghostRef.current.rotation.y = 0.28 + Math.sin(t * 0.9) * 0.16;
     }
 
     if (giftRef.current && !reducedMotion) {
@@ -231,33 +231,41 @@ export function StoryScenes({
         <pointLight position={[-1.5, 2.6, 1.8]} color="#9e7bff" intensity={6.5} distance={15} />
         <pointLight position={[1.8, 1.8, 1.5]} color="#55d8ff" intensity={4} distance={12} />
 
-        {/* Exterior bedroom wall corridor outside the doorway */}
-        <mesh position={[1.45, 1.75, -0.35]}>
-          <boxGeometry args={[3.4, 3.8, 0.18]} />
+        {/* Full exterior hallway corridor wall & floor outside the bedroom door */}
+        <mesh position={[0, 2.45, -0.35]}>
+          <boxGeometry args={[12, 5.4, 0.18]} />
           <meshStandardMaterial color="#241a4a" roughness={0.85} />
         </mesh>
-        <mesh position={[0, -0.05, 0]}>
-          <boxGeometry args={[9, 0.12, 6]} />
+        <mesh position={[0, 0.45, -0.25]}>
+          <boxGeometry args={[12, 0.9, 0.04]} />
+          <meshStandardMaterial color="#312462" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 0.92, -0.23]}>
+          <boxGeometry args={[12, 0.07, 0.06]} />
+          <meshStandardMaterial color="#4b3a84" roughness={0.65} />
+        </mesh>
+        <mesh position={[0, -0.05, 0.6]}>
+          <boxGeometry args={[12, 0.12, 6.6]} />
           <meshStandardMaterial color="#171033" roughness={0.9} />
         </mesh>
 
-        {/* Ghost outside the room */}
-        <group ref={ghostRef} position={[-1.35, 0.02, 0.55]}>
+        {/* Friendly ghost floating in the exterior hallway just outside the door */}
+        <group ref={ghostRef} position={[-0.78, 0.16, 0.52]} rotation={[0, 0.28, 0]}>
           <ModelWithFallback
             url="/models/ghost.glb"
             targetSize={1.55}
             emissiveTint="#7c5cff"
             emissiveIntensity={0.45}
-            fallback={<ProceduralGhost scale={1.1} />}
+            fallback={<ProceduralGhost scale={1.05} />}
           />
         </group>
 
         {/* Doorway back inside the room */}
         <HotspotAffordance
           label="Return inside"
-          position={[1.35, 0, 0]}
-          ringPosition={[0, 0.08, 0.65]}
-          pillPosition={[0, 1.05, 0.25]}
+          position={[0.98, 0, 0]}
+          ringPosition={[0, 0.08, 0.72]}
+          pillPosition={[-0.22, 1.82, 0.35]}
           active
           reducedMotion={reducedMotion}
           onTrigger={onReturnInside}
