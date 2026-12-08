@@ -14,6 +14,8 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/fraunces": "^5.3.1",
     "@fontsource/sora": "^5.2.5",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
@@ -21,12 +23,15 @@
     "canvas-confetti": "^1.9.3",
     "framer-motion": "^12.4.10",
     "lucide-react": "^0.511.0",
+    "maath": "^0.10.8",
     "postprocessing": "^6.37.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.22.0",
     "@gltf-transform/cli": "^4.1.0",
     "@gltf-transform/core": "^4.1.0",
