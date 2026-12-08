@@ -11,39 +11,37 @@ import {
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { Moon, Sun, Volume2, VolumeX } from 'lucide-react';
-import { resolveRuntimeConfig } from './config/card.config';
+import { Compass, Moon, Sun, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import {
+  baseCardConfig,
+  fetchRuntimeCardConfigJson,
+  mergeCardConfig,
+  resolveRuntimeConfig,
+  type CardConfig,
+} from './config/card.config';
 import { useCoarseCardMode } from './hooks/useCountdown';
 import { useTheme } from './hooks/useTheme';
 import { useAudioEngine } from './hooks/useAudioEngine';
 import { useBlowDetector } from './hooks/useBlowDetector';
-import {
-  triggerHaptic,
-  usePageVisible,
-  useReducedMotion,
-  useWebGLSupport,
-} from './hooks/useWebGLSupport';
-import { STAGE_ORDER, type StageId } from './scenes/sceneTypes';
-import { LoaderGate } from './components/LoaderGate';
-import { StoryOverlay } from './components/StoryOverlay';
-import { CelebrationOverlay } from './components/CelebrationOverlay';
-import { LetterOverlay } from './components/LetterOverlay';
-import { FinaleOverlay } from './components/FinaleOverlay';
-import { FlowerCrownModal } from './components/FlowerCrownModal';
-import { Fallback2D } from './components/Fallback2D';
+import { useReducedMotion } from './hooks/useReducedMotion';
+import { usePageVisible } from './hooks/usePageVisible';
+import { useQuality } from './hooks/useQuality';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { triggerHaptic } from './lib/haptics';
+import { useStoryStore } from './store/useStoryStore';
+import { STAGE_LABELS } from './content/story';
+import type { StageId } from './scenes/sceneTypes';
+import { Stepper } from './ui/Stepper';
+import { Button } from './ui/Button';
+import { LoaderGate } from './overlays/LoaderGate';
+import { StoryOverlay } from './overlays/StoryOverlay';
+import { CelebrationOverlay } from './overlays/CelebrationOverlay';
+import { LetterOverlay } from './overlays/LetterOverlay';
+import { FinaleOverlay } from './overlays/FinaleOverlay';
+import { FlowerCrownModal } from './overlays/FlowerCrownModal';
+import { Fallback2D } from './overlays/Fallback2D';
 
 const LazyBirthdayCanvas = lazy(() => import('./scenes/BirthdayCanvas'));
-
-const STAGE_LABELS: Record<StageId, string> = {
-  hero: 'Welcome Hero Stage',
-  'dark-room': 'Chapter 1: The Dark Room',
-  'empty-room': 'Chapter 2: The Empty Room',
-  hallway: 'Chapter 3: The Spooky Hallway',
-  gift: 'Chapter 4: The Surprise Gift',
-  celebration: 'Birthday Celebration and Candles',
-  letter: 'Birthday Letter',
-  finale: 'Make a Wish Finale',
-};
 
 class CanvasErrorBoundary extends Component<
   { fallback: ReactNode; children: ReactNode },
@@ -62,33 +60,87 @@ class CanvasErrorBoundary extends Component<
 }
 
 export default function App() {
-  const [{ config, queryPreview, hashPreview: initialHashPreview }] = useState(() =>
-    resolveRuntimeConfig(
-      typeof window !== 'undefined' ? window.location.search : '',
-      typeof window !== 'undefined' ? window.location.hash : ''
-    )
+  const initialResolved = useMemo(
+    () =>
+      resolveRuntimeConfig(
+        typeof window !== 'undefined' ? window.location.search : '',
+        typeof window !== 'undefined' ? window.location.hash : ''
+      ),
+    []
   );
 
-  const [hashForce, setHashForce] = useState(initialHashPreview);
-  const [stage, setStage] = useState<StageId>(() =>
-    queryPreview || initialHashPreview ? 'celebration' : 'hero'
-  );
+  const [config, setConfig] = useState<CardConfig>(initialResolved.config);
+  const queryPreview = initialResolved.queryPreview;
+  const [hashForce, setHashForce] = useState(initialResolved.hashPreview);
+
+  const stage = useStoryStore((s) => s.stage);
+  const completedChapters = useStoryStore((s) => s.completedChapters);
+  const lightsOn = useStoryStore((s) => s.lightsOn);
+  const doorOpen = useStoryStore((s) => s.doorOpen);
+  const giftUnwrapped = useStoryStore((s) => s.giftUnwrapped);
+  const flamesLit = useStoryStore((s) => s.flamesLit);
+  const wishCount = useStoryStore((s) => s.wishCount);
+  const gatePassed = useStoryStore((s) => s.gatePassed);
+  const loadProgress = useStoryStore((s) => s.loadProgress);
+  const assetsReady = useStoryStore((s) => s.assetsReady);
+  const webglLost = useStoryStore((s) => s.webglLost);
+  const flowerCrownOpen = useStoryStore((s) => s.flowerCrownOpen);
+  const creditsOpen = useStoryStore((s) => s.creditsOpen);
+  const midnightToast = useStoryStore((s) => s.midnightToast);
+  const flashSignal = useStoryStore((s) => s.flashSignal);
+
+  const dispatch = useStoryStore((s) => s.dispatch);
+  const goToStage = useStoryStore((s) => s.goToStage);
+  const nextStage = useStoryStore((s) => s.nextStage);
+  const prevStage = useStoryStore((s) => s.prevStage);
+  const initStage = useStoryStore((s) => s.initStage);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const flamesLitRef = useRef(flamesLit);
+  flamesLitRef.current = flamesLit;
+
+  // Set initial stage when ?preview=1 or #party is present
+  const initializedStageRef = useRef(false);
+  if (!initializedStageRef.current) {
+    initializedStageRef.current = true;
+    if (queryPreview || initialResolved.hashPreview) {
+      initStage('celebration');
+    }
+  }
+
+  // Load runtime public/card.config.json override without requiring rebuild
+  useEffect(() => {
+    let cancelled = false;
+    void fetchRuntimeCardConfigJson().then((runtimeJson) => {
+      if (cancelled || !runtimeJson) return;
+      const merged = mergeCardConfig(
+        baseCardConfig,
+        runtimeJson,
+        window.location.search,
+        window.location.hash
+      );
+      setConfig(merged.config);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const onHash = () => {
       const nextHashParty = window.location.hash === '#party';
       setHashForce((prev) => {
         if (prev && !nextHashParty && !queryPreview) {
-          setStage('hero');
+          goToStage('hero');
         } else if (!prev && nextHashParty) {
-          setStage('celebration');
+          goToStage('celebration');
         }
         return nextHashParty;
       });
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
-  }, [queryPreview]);
+  }, [queryPreview, goToStage]);
 
   const effectiveForceParty = queryPreview || hashForce;
 
@@ -102,28 +154,40 @@ export default function App() {
   const { resolvedTheme, toggleTheme } = useTheme(config.theme);
   const reducedMotion = useReducedMotion();
   const pageVisible = usePageVisible();
-  const { supported: webglSupported, quality } = useWebGLSupport();
+  const { supported: webglSupported, quality } = useQuality();
+  const online = useOnlineStatus();
   const audio = useAudioEngine();
 
-  const [gatePassed, setGatePassed] = useState(false);
-  const [loadProgress, setLoadProgress] = useState(0);
-  const [assetsReady, setAssetsReady] = useState(false);
-  const [webglLost, setWebglLost] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  // iOS Gyro permission support
+  const [gyroNeeded] = useState<boolean>(() => {
+    const DOE =
+      typeof window !== 'undefined'
+        ? (window.DeviceOrientationEvent as unknown as {
+            requestPermission?: () => Promise<string>;
+          })
+        : undefined;
+    return typeof DOE?.requestPermission === 'function';
+  });
+  const [gyroEnabled, setGyroEnabled] = useState(false);
 
-  const [lightsOn, setLightsOn] = useState(false);
-  const [doorOpen, setDoorOpen] = useState(false);
-  const [giftUnwrapped, setGiftUnwrapped] = useState(false);
-  const [flamesLit, setFlamesLit] = useState(true);
-  const flamesLitRef = useRef(flamesLit);
-  flamesLitRef.current = flamesLit;
-  const [burstSignal, setBurstSignal] = useState(0);
-  const [flowerCrownOpen, setFlowerCrownOpen] = useState(false);
-  const [childModalOpen, setChildModalOpen] = useState(false);
-  const [midnightToast, setMidnightToast] = useState(false);
+  const requestGyro = async () => {
+    const DOE = window.DeviceOrientationEvent as unknown as {
+      requestPermission?: () => Promise<string>;
+    };
+    try {
+      const res = await DOE?.requestPermission?.();
+      if (res === 'granted') setGyroEnabled(true);
+    } catch {
+      // ignore declined permission
+    }
+  };
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-quality', quality);
+  }, [quality]);
 
   const fireConfetti = useCallback(() => {
-    setBurstSignal((s) => s + 1);
+    dispatch({ type: 'TRIGGER_CONFETTI' });
     audio.playSfx('confetti');
     triggerHaptic([20, 40, 20]);
     if (!reducedMotion) {
@@ -134,27 +198,37 @@ export default function App() {
         colors: ['#ff4fa3', '#7c5cff', '#ffd36e', '#55d8ff', '#8dff9f'],
       });
     }
-  }, [audio, reducedMotion]);
+  }, [dispatch, audio, reducedMotion]);
 
   const handleBlowOut = useCallback(() => {
     if (!flamesLitRef.current) return;
     flamesLitRef.current = false;
-    setFlamesLit(false);
+    dispatch({ type: 'BLOW_CANDLES' });
     audio.playSfx('blow');
     window.setTimeout(() => fireConfetti(), 220);
-  }, [audio, fireConfetti]);
+  }, [dispatch, audio, fireConfetti]);
 
   const blowDetector = useBlowDetector(handleBlowOut, audio.setDucking);
   const { stopListening: stopMicListening } = blowDetector;
 
-  // Stop listening on stage change away from celebration
   useEffect(() => {
     if (stage !== 'celebration') {
       stopMicListening();
     }
   }, [stage, stopMicListening]);
 
-  // Sync ambient music mood + hallway spooky SFX with active stage
+  // Fallback readiness if WebGL fails or GLB error occurs
+  useEffect(() => {
+    if (!webglSupported || webglLost) {
+      dispatch({ type: 'SET_ASSETS_READY', ready: true });
+      return;
+    }
+    const maxWait = window.setTimeout(() => {
+      dispatch({ type: 'SET_ASSETS_READY', ready: true });
+    }, 5000);
+    return () => window.clearTimeout(maxWait);
+  }, [webglSupported, webglLost, dispatch]);
+
   useEffect(() => {
     if (!gatePassed) return;
     if (stage === 'hallway') {
@@ -172,74 +246,61 @@ export default function App() {
   useEffect(() => {
     if (prevMode === 'countdown' && countdown.mode === 'celebration') {
       if (!gatePassed || stage === 'hero') {
-        setStage('celebration');
-        setFlamesLit(true);
+        goToStage('celebration');
+        dispatch({ type: 'RELIGHT_CANDLES' });
         if (gatePassed) fireConfetti();
       } else {
-        setMidnightToast(true);
+        dispatch({ type: 'SET_MIDNIGHT_TOAST', open: true });
         audio.playSfx('chime');
       }
     }
     setPrevMode(countdown.mode);
-  }, [countdown.mode, prevMode, gatePassed, stage, fireConfetti, audio]);
+  }, [countdown.mode, prevMode, gatePassed, stage, goToStage, dispatch, fireConfetti, audio]);
 
-  const handleProgress = useCallback((percent: number, active: boolean) => {
-    setLoadProgress((prev) => Math.max(prev, percent));
-    if (!active && percent >= 100) {
-      setAssetsReady(true);
-    }
-  }, []);
-
-  // Fallback readiness if WebGL fails or an individual GLB errors out while Suspense settles
+  // Radial light-flash overlay pulse on stage transition
+  const [showFlash, setShowFlash] = useState(false);
   useEffect(() => {
-    if (!webglSupported || webglLost) {
-      setAssetsReady(true);
-      return;
-    }
-    const maxWait = window.setTimeout(() => setAssetsReady(true), 5000);
-    return () => window.clearTimeout(maxWait);
-  }, [webglSupported, webglLost]);
+    if (flashSignal === 0 || reducedMotion) return;
+    setShowFlash(true);
+    const id = window.setTimeout(() => setShowFlash(false), 360);
+    return () => window.clearTimeout(id);
+  }, [flashSignal, reducedMotion]);
 
   const handleBegin = useCallback(
     async (startMuted: boolean) => {
       await audio.unlock(startMuted);
-      setGatePassed(true);
+      dispatch({ type: 'PASS_GATE' });
       triggerHaptic(12);
       if (stage === 'celebration') {
         fireConfetti();
       }
     },
-    [audio, stage, fireConfetti]
+    [audio, dispatch, stage, fireConfetti]
   );
 
-  const goToStage = useCallback((next: StageId) => {
-    setStage(next);
+  const handleSelectStage = useCallback(
+    (next: StageId) => {
+      goToStage(next);
+      triggerHaptic(10);
+      if (next === 'celebration') fireConfetti();
+    },
+    [goToStage, fireConfetti]
+  );
+
+  const handleNext = useCallback(() => {
+    nextStage();
     triggerHaptic(10);
-  }, []);
+  }, [nextStage]);
 
-  const goNext = useCallback(() => {
-    const idx = STAGE_ORDER.indexOf(stage);
-    if (idx >= 0 && idx < STAGE_ORDER.length - 1) {
-      const next = STAGE_ORDER[idx + 1];
-      setStage(next);
-      if (next === 'celebration') {
-        setFlamesLit(true);
-        fireConfetti();
-      }
-    }
-  }, [stage, fireConfetti]);
-
-  const goBack = useCallback(() => {
-    const idx = STAGE_ORDER.indexOf(stage);
-    if (idx > 0) {
-      setStage(STAGE_ORDER[idx - 1]);
-    }
-  }, [stage]);
+  const handleBack = useCallback(() => {
+    prevStage();
+    triggerHaptic(10);
+  }, [prevStage]);
 
   // Keyboard navigation (disabled when any modal is open or inside scrollable/input areas)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!gatePassed || flowerCrownOpen || childModalOpen) return;
+      if (!gatePassed || flowerCrownOpen || creditsOpen) return;
       if (document.querySelector('[role="dialog"]')) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -250,34 +311,34 @@ export default function App() {
       ) {
         return;
       }
-      if (e.key === 'ArrowRight') goNext();
-      else if (e.key === 'ArrowLeft') goBack();
+      if (e.key === 'ArrowRight') handleNext();
+      else if (e.key === 'ArrowLeft') handleBack();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gatePassed, flowerCrownOpen, childModalOpen, goNext, goBack]);
+  }, [gatePassed, flowerCrownOpen, creditsOpen, handleNext, handleBack]);
 
   // Focus active stage heading on stage transition after gate is passed
   useEffect(() => {
-    if (!gatePassed || flowerCrownOpen || childModalOpen) return;
+    if (!gatePassed || flowerCrownOpen || creditsOpen) return;
     const raf = requestAnimationFrame(() => {
       const heading = document.querySelector<HTMLElement>('[data-stage-heading]');
       heading?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
-  }, [stage, gatePassed, flowerCrownOpen, childModalOpen]);
+  }, [stage, gatePassed, flowerCrownOpen, creditsOpen]);
 
   const handleToggleLights = useCallback(() => {
-    setLightsOn(true);
+    dispatch({ type: 'TOGGLE_LIGHTS' });
     audio.playSfx('switch');
     triggerHaptic(18);
-  }, [audio]);
+  }, [dispatch, audio]);
 
   const handleOpenDoor = useCallback(() => {
-    setDoorOpen(true);
+    dispatch({ type: 'OPEN_DOOR' });
     audio.playSfx('door');
     triggerHaptic(18);
-  }, [audio]);
+  }, [dispatch, audio]);
 
   const handleReturnInside = useCallback(() => {
     audio.playSfx('door');
@@ -286,19 +347,15 @@ export default function App() {
   }, [audio, goToStage]);
 
   const handleUnwrapGift = useCallback(() => {
-    setGiftUnwrapped(true);
+    dispatch({ type: 'UNWRAP_GIFT' });
     audio.playSfx('gift');
     triggerHaptic([20, 30, 25]);
-  }, [audio]);
+  }, [dispatch, audio]);
 
   const handleReplay = useCallback(() => {
-    setLightsOn(false);
-    setDoorOpen(false);
-    setGiftUnwrapped(false);
-    setFlamesLit(true);
     blowDetector.reset();
-    goToStage('hero');
-  }, [blowDetector, goToStage]);
+    dispatch({ type: 'REPLAY' });
+  }, [blowDetector, dispatch]);
 
   const stageTitle = useMemo(() => {
     if (countdown.age) return `Happy ${countdown.ageOrdinal} Birthday, ${config.name}`;
@@ -328,30 +385,35 @@ export default function App() {
         <div className="aurora-blob aurora-blob-3" />
       </div>
 
-      {/* 3D WebGL Canvas (mounted behind LoaderGate so useProgress tracks real GLB loading) */}
+      {/* Radial Light-Flash Transition Overlay */}
+      {showFlash && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-30 transition-opacity duration-300"
+          style={{
+            background:
+              'radial-gradient(circle at center, rgba(255,255,255,0.42) 0%, rgba(255,79,163,0.12) 45%, transparent 75%)',
+          }}
+        />
+      )}
+
+      {/* Persistent 3D WebGL Canvas */}
       {webglSupported && !webglLost ? (
         <CanvasErrorBoundary fallback={fallback2d}>
           <Suspense fallback={fallback2d}>
             <LazyBirthdayCanvas
-              stage={stage}
               isDark={resolvedTheme === 'dark'}
-              lightsOn={lightsOn}
-              doorOpen={doorOpen}
-              giftUnwrapped={giftUnwrapped}
-              flamesLit={flamesLit}
-              burstSignal={burstSignal}
               photoUrl={config.photoUrl}
               reducedMotion={reducedMotion}
               visible={pageVisible}
               quality={quality}
+              micLevel={blowDetector.level}
               eventSourceRef={rootRef}
-              onContextLostFallback={() => setWebglLost(true)}
               onToggleLights={handleToggleLights}
               onOpenDoor={handleOpenDoor}
               onReturnInside={handleReturnInside}
               onUnwrapGift={handleUnwrapGift}
               onBlowTap={handleBlowOut}
-              onProgress={handleProgress}
             />
           </Suspense>
         </CanvasErrorBoundary>
@@ -359,47 +421,80 @@ export default function App() {
         fallback2d
       )}
 
+      {/* Offline Status Banner */}
+      {!online && (
+        <div
+          role="status"
+          className="pointer-events-auto relative z-30 mx-auto mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--glass)] px-3 py-1 text-xs font-semibold text-[var(--fg)]"
+        >
+          <WifiOff className="h-3.5 w-3.5 text-[var(--accent-c)]" aria-hidden="true" />
+          Offline mode — cached 3D scenes active
+        </div>
+      )}
+
       {/* Persistent Top Controls */}
-      <header className="pointer-events-none relative z-20 flex items-center justify-between gap-3 px-4 pt-3 sm:px-6 sm:pt-5">
+      <header className="landscape-compact pointer-events-none relative z-20 flex items-center justify-between gap-2 px-4 pt-3 sm:px-6 sm:pt-4">
         <button
           type="button"
-          onClick={() => goToStage('hero')}
+          onClick={() => handleSelectStage('hero')}
           className="glass-pill touch-target pointer-events-auto px-4 py-2 text-xs font-bold tracking-wide text-[var(--fg)] transition hover:scale-[1.03]"
         >
           ✦ {config.name}
         </button>
 
+        <div className="pointer-events-auto">
+          <Stepper
+            currentStage={stage}
+            completedChapters={completedChapters}
+            onSelectStage={handleSelectStage}
+          />
+        </div>
+
         <div className="pointer-events-auto flex items-center gap-2">
-          <button
-            type="button"
+          {gyroNeeded && !gyroEnabled && (
+            <Button
+              variant="glass"
+              iconOnly
+              onClick={requestGyro}
+              aria-label="Enable motion parallax"
+              title="Enable gyro parallax"
+            >
+              <Compass className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+
+          <Button
+            variant="glass"
+            iconOnly
             onClick={audio.toggleMute}
             aria-label={audio.muted ? 'Unmute audio' : 'Mute audio'}
             aria-pressed={!audio.muted}
-            className="glass-pill touch-target inline-flex items-center justify-center p-2.5 text-[var(--fg)] transition hover:scale-105"
+            title={audio.muted ? 'Unmute audio' : 'Mute audio'}
           >
             {audio.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="glass"
+            iconOnly
             onClick={toggleTheme}
             aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="glass-pill touch-target inline-flex items-center justify-center p-2.5 text-[var(--fg)] transition hover:scale-105"
+            title={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           >
             {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          </Button>
         </div>
       </header>
 
       {/* Main Stage UI */}
-      <main className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between px-4 pb-5 pt-2 sm:px-6 sm:pb-7">
+      <main className="landscape-compact pointer-events-none relative z-10 flex flex-1 flex-col justify-between px-4 pb-4 pt-2 sm:px-6 sm:pb-6">
         <AnimatePresence mode="wait">
           <motion.div
             key={stage}
             initial={reducedMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.22 }}
             className="pointer-events-none flex flex-1 flex-col"
           >
             {(stage === 'hero' ||
@@ -425,12 +520,11 @@ export default function App() {
                   goToStage('dark-room');
                 }}
                 onSkipToCelebration={() => {
-                  setFlamesLit(true);
                   goToStage('celebration');
                   fireConfetti();
                 }}
-                onNext={goNext}
-                onBack={goBack}
+                onNext={handleNext}
+                onBack={handleBack}
                 onToggleLights={handleToggleLights}
                 onOpenDoor={handleOpenDoor}
                 onReturnInside={handleReturnInside}
@@ -448,18 +542,17 @@ export default function App() {
                 countdown={countdown}
                 flamesLit={flamesLit}
                 blowStatus={blowDetector.status}
-                micLevel={blowDetector.level}
                 reducedMotion={reducedMotion}
                 onStartMicBlow={blowDetector.startListening}
                 onTapBlow={handleBlowOut}
                 onRelight={() => {
-                  setFlamesLit(true);
+                  dispatch({ type: 'RELIGHT_CANDLES' });
                   blowDetector.reset();
                   audio.playSfx('chime');
                 }}
                 onBurstConfetti={fireConfetti}
-                onOpenFlowerCrown={() => setFlowerCrownOpen(true)}
-                onBack={goBack}
+                onOpenFlowerCrown={() => dispatch({ type: 'SET_FLOWER_CROWN_OPEN', open: true })}
+                onBack={handleBack}
                 onContinueToLetter={() => goToStage('letter')}
               />
             )}
@@ -473,7 +566,8 @@ export default function App() {
                 scrollMessage={config.scrollMessage}
                 photoUrl={config.photoUrl}
                 webglActive={webglSupported && !webglLost}
-                onBack={goBack}
+                reducedMotion={reducedMotion}
+                onBack={handleBack}
                 onNext={() => goToStage('finale')}
               />
             )}
@@ -482,13 +576,17 @@ export default function App() {
               <FinaleOverlay
                 name={config.name}
                 countdown={countdown}
+                wishCount={wishCount}
+                reducedMotion={reducedMotion}
                 onMakeWish={() => {
-                  setFlamesLit(true);
+                  dispatch({ type: 'MAKE_WISH' });
                   fireConfetti();
                 }}
                 onReplay={handleReplay}
-                onOpenFlowerCrown={() => setFlowerCrownOpen(true)}
-                onModalChange={setChildModalOpen}
+                onBack={handleBack}
+                onJumpStage={handleSelectStage}
+                onOpenFlowerCrown={() => dispatch({ type: 'SET_FLOWER_CROWN_OPEN', open: true })}
+                onModalChange={(open) => dispatch({ type: 'SET_CREDITS_OPEN', open })}
               />
             )}
           </motion.div>
@@ -508,27 +606,25 @@ export default function App() {
           className="pointer-events-auto glass-panel fixed bottom-5 right-5 z-40 flex items-center gap-3 px-4 py-3 text-sm shadow-xl"
         >
           <span className="font-semibold text-[var(--fg)]">It&apos;s time! Celebrate now</span>
-          <button
-            type="button"
+          <Button
+            variant="primary"
             onClick={() => {
-              setMidnightToast(false);
-              setFlamesLit(true);
+              dispatch({ type: 'SET_MIDNIGHT_TOAST', open: false });
               goToStage('celebration');
               fireConfetti();
             }}
-            className="touch-target rounded-full px-3.5 py-1.5 text-xs font-semibold text-white"
-            style={{ background: 'linear-gradient(100deg, var(--accent-a), var(--accent-b))' }}
+            className="px-3.5 py-1.5 text-xs"
           >
             Celebrate
-          </button>
-          <button
-            type="button"
-            onClick={() => setMidnightToast(false)}
+          </Button>
+          <Button
+            variant="glass"
+            onClick={() => dispatch({ type: 'SET_MIDNIGHT_TOAST', open: false })}
             aria-label="Dismiss midnight notification"
-            className="glass-pill touch-target px-2.5 py-1 text-xs font-semibold text-[var(--muted)]"
+            className="px-2.5 py-1 text-xs text-[var(--muted)]"
           >
             Later
-          </button>
+          </Button>
         </div>
       )}
 
@@ -545,8 +641,11 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Sketchfab Flower Crown Interactive Embed */}
-      <FlowerCrownModal open={flowerCrownOpen} onClose={() => setFlowerCrownOpen(false)} />
+      {/* Sketchfab Flower Crown Interactive Embed (with offline fallback) */}
+      <FlowerCrownModal
+        open={flowerCrownOpen}
+        onClose={() => dispatch({ type: 'SET_FLOWER_CROWN_OPEN', open: false })}
+      />
     </div>
   );
 }

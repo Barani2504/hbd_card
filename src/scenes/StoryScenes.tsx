@@ -5,6 +5,7 @@ import { easing } from 'maath';
 import * as THREE from 'three';
 import type { StageId } from './sceneTypes';
 import { ModelWithFallback } from './ModelWithFallback';
+import { HotspotAffordance } from './HotspotAffordance';
 import {
   ProceduralDoor,
   ProceduralGhost,
@@ -61,7 +62,6 @@ export function StoryScenes({
     const dt = Math.min(rawDelta, 0.05);
     const t = clock.elapsedTime;
 
-    // 3-flicker warm-up sequence for the bulb + room light ramp
     if (stage === 'dark-room') {
       let brightness = 0.1;
       if (lightsOn) {
@@ -71,7 +71,6 @@ export function StoryScenes({
         } else {
           bulbWarmupRef.current = Math.min(1, bulbWarmupRef.current + dt * 1.45);
           const p = bulbWarmupRef.current;
-          // 3 distinct warm-up flickers before smooth ramp to 1.0
           if (p < 0.16) brightness = 0.7;
           else if (p < 0.28) brightness = 0.18;
           else if (p < 0.42) brightness = 0.85;
@@ -92,7 +91,6 @@ export function StoryScenes({
       }
     }
 
-    // Spring-overshoot door swing around hinge pivot (~65° = -1.13 rad)
     if (stage === 'empty-room' && doorPivotRef.current) {
       const targetAngle = doorOpen ? -1.13 : 0;
       if (reducedMotion) {
@@ -139,18 +137,25 @@ export function StoryScenes({
           <cylinderGeometry args={[0.025, 0.025, 1.8, 8]} />
           <meshStandardMaterial color="#38304f" />
         </mesh>
-        <Float speed={reducedMotion ? 0 : 1.6} floatIntensity={reducedMotion ? 0 : 0.25}>
-          <ModelWithFallback
-            url="/models/light-bulb.glb"
-            targetSize={1.85}
-            centerY
-            position={[0, 0.85, 0]}
-            emissiveTint={lightsOn ? '#ffcf6e' : '#2d244d'}
-            emissiveIntensity={bulbEmissive}
-            onClick={onToggleLights}
-            fallback={<ProceduralLightBulb lit={lightsOn} scale={1.15} />}
-          />
-        </Float>
+        <HotspotAffordance
+          label="Tap the bulb"
+          ringPosition={[0, -0.1, 0]}
+          active={!lightsOn}
+          reducedMotion={reducedMotion}
+          onTrigger={onToggleLights}
+        >
+          <Float speed={reducedMotion ? 0 : 1.6} floatIntensity={reducedMotion ? 0 : 0.25}>
+            <ModelWithFallback
+              url="/models/light-bulb.glb"
+              targetSize={1.85}
+              centerY
+              position={[0, 0.85, 0]}
+              emissiveTint={lightsOn ? '#ffcf6e' : '#2d244d'}
+              emissiveIntensity={bulbEmissive}
+              fallback={<ProceduralLightBulb lit={lightsOn} scale={1.15} />}
+            />
+          </Float>
+        </HotspotAffordance>
         {lightsOn && !reducedMotion && (
           <Sparkles count={35} scale={5} size={2.2} speed={0.5} color="#ffd36e" />
         )}
@@ -175,15 +180,21 @@ export function StoryScenes({
             }
           />
         </group>
-        {/* Hinge pivot at left jamb x = -0.97 */}
         <group ref={doorPivotRef} position={[-0.97, 0.05, 0.9]}>
-          <ModelWithFallback
-            url="/models/wooden-door.glb"
-            targetSize={2.35}
+          <HotspotAffordance
+            label="Open door"
             position={[0.62, 0, 0]}
-            onClick={onOpenDoor}
-            fallback={<ProceduralDoor open={doorOpen} scale={1.05} />}
-          />
+            ringPosition={[0, 0.05, 0.4]}
+            active={!doorOpen}
+            reducedMotion={reducedMotion}
+            onTrigger={onOpenDoor}
+          >
+            <ModelWithFallback
+              url="/models/wooden-door.glb"
+              targetSize={2.35}
+              fallback={<ProceduralDoor open={doorOpen} scale={1.05} />}
+            />
+          </HotspotAffordance>
         </group>
       </group>
     );
@@ -203,14 +214,22 @@ export function StoryScenes({
             fallback={<ProceduralGhost scale={1.15} />}
           />
         </group>
-        <group position={[1.15, 0.05, 0.2]} rotation={[0, -0.3, 0]}>
-          <ModelWithFallback
-            url="/models/wooden-door.glb"
-            targetSize={2.45}
-            onClick={onReturnInside}
-            fallback={<ProceduralDoor open={false} scale={1.05} />}
-          />
-        </group>
+        <HotspotAffordance
+          label="Return inside"
+          position={[1.15, 0.05, 0.2]}
+          ringPosition={[0, 0.05, 0.4]}
+          active
+          reducedMotion={reducedMotion}
+          onTrigger={onReturnInside}
+        >
+          <group rotation={[0, -0.3, 0]}>
+            <ModelWithFallback
+              url="/models/wooden-door.glb"
+              targetSize={2.45}
+              fallback={<ProceduralDoor open={false} scale={1.05} />}
+            />
+          </group>
+        </HotspotAffordance>
         {!reducedMotion && (
           <Sparkles count={30} scale={6} size={1.8} speed={0.35} color="#a78bfa" />
         )}
@@ -230,16 +249,17 @@ export function StoryScenes({
         <cylinderGeometry args={[1.6, 1.75, 0.14, 48]} />
         <meshStandardMaterial color="#3c266e" metalness={0.65} roughness={0.3} />
       </mesh>
-      <group
-        ref={giftRef}
-        position={[0, 0, 0]}
-        onClick={(e) => {
-          e.stopPropagation();
-          onUnwrapGift();
-        }}
+      <HotspotAffordance
+        label="Unwrap gift"
+        ringPosition={[0, 0.08, 0.85]}
+        active={!giftUnwrapped}
+        reducedMotion={reducedMotion}
+        onTrigger={onUnwrapGift}
       >
-        <ProceduralGift scale={1.55} unwrapped={giftUnwrapped} reducedMotion={reducedMotion} />
-      </group>
+        <group ref={giftRef} position={[0, 0, 0]}>
+          <ProceduralGift scale={1.55} unwrapped={giftUnwrapped} reducedMotion={reducedMotion} />
+        </group>
+      </HotspotAffordance>
       {!reducedMotion && (
         <Sparkles
           count={giftUnwrapped ? 85 : 40}

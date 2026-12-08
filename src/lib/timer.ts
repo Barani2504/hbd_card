@@ -2,6 +2,7 @@ export interface ParsedIsoDate {
   year: number;
   month: number;
   day: number;
+  isRecurring?: boolean;
 }
 
 export type CardMode = 'explore' | 'countdown' | 'celebration';
@@ -11,6 +12,9 @@ export interface CountdownEvaluation {
   hasDate: boolean;
   isValidDate: boolean;
   isEarlyPeek: boolean;
+  isRecurring: boolean;
+  isBelated: boolean;
+  belatedFromDate: string | null;
   targetTimestampMs: number | null;
   targetYear: number | null;
   age: number | null;
@@ -24,38 +28,93 @@ export interface CountdownEvaluation {
 }
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DMY_DATE_RE = /^(\d{2})-(\d{2})-(\d{4})$/;
+const MD_RECURRING_RE = /^(\d{2})-(\d{2})$/;
 
-/**
- * Parses and strictly validates an ISO calendar date string (`YYYY-MM-DD`).
- * Rejects impossible calendar dates such as `2026-02-30` or `2026-13-01`.
- */
-export function parseIsoDate(raw: string): ParsedIsoDate | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const match = ISO_DATE_RE.exec(trimmed);
-  if (!match) return null;
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
   const check = new Date(Date.UTC(year, month - 1, day));
-  if (
-    check.getUTCFullYear() !== year ||
-    check.getUTCMonth() !== month - 1 ||
-    check.getUTCDate() !== day
-  ) {
-    return null;
-  }
-
-  return { year, month, day };
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day
+  );
 }
 
 /**
- * Validates an IANA timezone string, falling back to `'UTC'` if unsupported.
+ * Parses `YYYY-MM-DD`, `DD-MM-YYYY`, or recurring `MM-DD` (resolved against `nowMs` in `timeZone`).
  */
+export function parseBirthdayDate(
+  raw: string,
+  options?: { nowMs?: number; timeZone?: string }
+): ParsedIsoDate | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const iso = ISO_DATE_RE.exec(trimmed);
+  if (iso) {
+    const year = Number(iso[1]);
+    const month = Number(iso[2]);
+    const day = Number(iso[3]);
+    return isValidCalendarDate(year, month, day) ? { year, month, day } : null;
+  }
+
+  const dmy = DMY_DATE_RE.exec(trimmed);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]);
+    const year = Number(dmy[3]);
+    return isValidCalendarDate(year, month, day) ? { year, month, day } : null;
+  }
+
+  const md = MD_RECURRING_RE.exec(trimmed);
+  if (md) {
+    const month = Number(md[1]);
+    const day = Number(md[2]);
+    const nowMs = options?.nowMs ?? Date.now();
+    const tz = normalizeTimeZone(options?.timeZone);
+    const nowParts = getZonedParts(nowMs, tz);
+
+    if (!isValidCalendarDate(2024, month, day)) return null;
+
+    // Resolve this year's or next valid year's occurrence (handles Feb 29 cleanly)
+    const findValidYear = (startYear: number): number => {
+      for (let y = startYear; y <= startYear + 8; y++) {
+        if (isValidCalendarDate(y, month, day)) return y;
+      }
+      return startYear;
+    };
+
+    const thisYear = findValidYear(nowParts.year);
+    const todayKey = nowParts.year * 10000 + nowParts.month * 100 + nowParts.day;
+    const thisOccKey = thisYear * 10000 + month * 100 + day;
+
+    if (todayKey === thisOccKey) {
+      return { year: thisYear, month, day, isRecurring: true };
+    }
+    if (todayKey < thisOccKey) {
+      return { year: thisYear, month, day, isRecurring: true };
+    }
+    const nextYear = findValidYear(nowParts.year + 1);
+    return { year: nextYear, month, day, isRecurring: true };
+  }
+
+  return null;
+}
+
+/**
+ * Legacy helper kept for direct YYYY-MM-DD strict checks.
+ */
+export function parseIsoDate(raw: string): ParsedIsoDate | null {
+  const trimmed = raw.trim();
+  const iso = ISO_DATE_RE.exec(trimmed);
+  if (!iso) return null;
+  const year = Number(iso[1]);
+  const month = Number(iso[2]);
+  const day = Number(iso[3]);
+  return isValidCalendarDate(year, month, day) ? { year, month, day } : null;
+}
+
 export function normalizeTimeZone(timeZone?: string): string {
   const candidate = timeZone?.trim();
   if (!candidate) {
@@ -113,19 +172,12 @@ export function getZonedParts(utcMs: number, timeZone: string): ZonedParts {
   };
 }
 
-/**
- * Returns the timezone offset in milliseconds (`localWallClockAsUtc - utcMs`) at `utcMs`.
- */
 export function getTimeZoneOffsetMs(utcMs: number, timeZone: string): number {
   const p = getZonedParts(utcMs, timeZone);
   const wallAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
   return wallAsUtc - utcMs;
 }
 
-/**
- * Resolves `YYYY-MM-DD 00:00:00` in the given IANA timezone to a UTC epoch timestamp.
- * Uses two-pass offset refinement so DST transitions near midnight resolve accurately.
- */
 export function getZonedMidnightUtcMs(
   year: number,
   month: number,
@@ -172,12 +224,6 @@ export function formatCalendarDate(year: number, month: number, day: number): st
   }).format(utc);
 }
 
-/**
- * Pure countdown evaluator.
- * - Empty or invalid `birthdayDate` -> `mode: 'explore'`, timer hidden.
- * - Future `birthdayDate` -> `mode: 'countdown'` (or `'celebration'` with `isEarlyPeek: true` if `forceParty`).
- * - Today or past `birthdayDate` -> `mode: 'celebration'`, `isEarlyPeek: false`.
- */
 export function evaluateCountdown(options: {
   birthdayDate: string;
   birthYear: number;
@@ -187,7 +233,8 @@ export function evaluateCountdown(options: {
 }): CountdownEvaluation {
   const nowMs = options.nowMs ?? Date.now();
   const rawDate = options.birthdayDate.trim();
-  const parsed = parseIsoDate(rawDate);
+  const tz = normalizeTimeZone(options.timeZone);
+  const parsed = parseBirthdayDate(rawDate, { nowMs, timeZone: tz });
 
   if (!rawDate || !parsed) {
     return {
@@ -195,6 +242,9 @@ export function evaluateCountdown(options: {
       hasDate: Boolean(rawDate),
       isValidDate: rawDate === '',
       isEarlyPeek: false,
+      isRecurring: false,
+      isBelated: false,
+      belatedFromDate: null,
       targetTimestampMs: null,
       targetYear: null,
       age: null,
@@ -208,19 +258,43 @@ export function evaluateCountdown(options: {
     };
   }
 
-  const tz = normalizeTimeZone(options.timeZone);
   const targetTimestampMs = getZonedMidnightUtcMs(parsed.year, parsed.month, parsed.day, tz);
   const diffMs = targetTimestampMs - nowMs;
   const age = computeAge(options.birthYear, parsed.year);
   const ageOrdinal = age !== null ? formatOrdinal(age) : null;
   const formattedDate = formatCalendarDate(parsed.year, parsed.month, parsed.day);
 
-  if (diffMs <= 0) {
+  const nowParts = getZonedParts(nowMs, tz);
+  const isSameCalendarDay =
+    nowParts.year === parsed.year &&
+    nowParts.month === parsed.month &&
+    nowParts.day === parsed.day;
+
+  // Check if recurring MM-DD just passed within last 14 days
+  let isBelated = false;
+  let belatedFromDate: string | null = null;
+  if (parsed.isRecurring && !isSameCalendarDay && parsed.year > nowParts.year) {
+    const prevOccYear = nowParts.year;
+    if (isValidCalendarDate(prevOccYear, parsed.month, parsed.day)) {
+      const prevMid = Date.UTC(prevOccYear, parsed.month - 1, parsed.day);
+      const todayMid = Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day);
+      const daysSince = Math.round((todayMid - prevMid) / 86400000);
+      if (daysSince > 0 && daysSince <= 14) {
+        isBelated = true;
+        belatedFromDate = formatCalendarDate(prevOccYear, parsed.month, parsed.day);
+      }
+    }
+  }
+
+  if (diffMs <= 0 || isSameCalendarDay) {
     return {
       mode: 'celebration',
       hasDate: true,
       isValidDate: true,
       isEarlyPeek: false,
+      isRecurring: Boolean(parsed.isRecurring),
+      isBelated: false,
+      belatedFromDate: null,
       targetTimestampMs,
       targetYear: parsed.year,
       age,
@@ -240,8 +314,6 @@ export function evaluateCountdown(options: {
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
-  // Calendar-day sleep count in the target timezone (immune to 23h/25h DST days)
-  const nowParts = getZonedParts(nowMs, tz);
   const nowDayUtc = Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day);
   const targetDayUtc = Date.UTC(parsed.year, parsed.month - 1, parsed.day);
   const sleepsToGo = Math.max(1, Math.round((targetDayUtc - nowDayUtc) / 86400000));
@@ -251,6 +323,9 @@ export function evaluateCountdown(options: {
     hasDate: true,
     isValidDate: true,
     isEarlyPeek: Boolean(options.forceParty),
+    isRecurring: Boolean(parsed.isRecurring),
+    isBelated,
+    belatedFromDate,
     targetTimestampMs,
     targetYear: parsed.year,
     age,

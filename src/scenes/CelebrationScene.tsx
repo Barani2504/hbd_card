@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Float, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { ModelWithFallback } from './ModelWithFallback';
+import { HotspotAffordance } from './HotspotAffordance';
 import {
   ProceduralBalloonArch,
   ProceduralBalloons,
@@ -35,23 +36,36 @@ interface ConfettiParticle {
   scale: number;
 }
 
+interface SmokeWisp {
+  active: boolean;
+  life: number;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+}
+
 export function CelebrationScene({
   flamesLit,
   burstSignal,
+  micLevel,
   reducedMotion,
   showCrown = true,
   onBlowTap,
 }: {
   flamesLit: boolean;
   burstSignal: number;
+  micLevel: number;
   reducedMotion: boolean;
   showCrown?: boolean;
-  onBlowTap?: () => void;
+  onBlowTap: () => void;
 }) {
   const cakeGroupRef = useRef<THREE.Group>(null);
   const flameRefs = useRef<Array<THREE.Sprite | null>>([]);
   const flameLightRef = useRef<THREE.PointLight>(null);
+  const haloRingRef = useRef<THREE.Mesh>(null);
   const confettiRef = useRef<THREE.InstancedMesh>(null);
+  const smokeRef = useRef<THREE.InstancedMesh>(null);
+  const litElapsedRef = useRef(0);
+  const prevFlamesRef = useRef(flamesLit);
 
   const flameTex = useMemo(() => createFlameTexture(), []);
   useEffect(() => () => flameTex.dispose(), [flameTex]);
@@ -67,7 +81,35 @@ export function CelebrationScene({
 
   const candleColors = ['#ff6fb1', '#55d8ff', '#ffd36e', '#8dff9f', '#b79bff'];
 
-  // Confetti instanced state
+  // Smoke wisps pool (25 puffs across 5 candles)
+  const smokeCount = 25;
+  const smokeWisps = useMemo<SmokeWisp[]>(
+    () =>
+      Array.from({ length: smokeCount }, () => ({
+        active: false,
+        life: 0,
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+      })),
+    []
+  );
+
+  // Trigger sequential candle lighting or smoke wisps on blow-out
+  useEffect(() => {
+    if (flamesLit) {
+      litElapsedRef.current = 0;
+    } else if (prevFlamesRef.current && !flamesLit) {
+      smokeWisps.forEach((w, idx) => {
+        const c = candlePositions[idx % candlePositions.length];
+        w.active = true;
+        w.life = 0;
+        w.pos.set(c[0], c[1] + 0.42, c[2]);
+        w.vel.set((Math.random() - 0.5) * 0.18, 0.7 + Math.random() * 0.4, (Math.random() - 0.5) * 0.18);
+      });
+    }
+    prevFlamesRef.current = flamesLit;
+  }, [flamesLit, candlePositions, smokeWisps]);
+
   const count = reducedMotion ? 40 : 180;
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const particles = useMemo<ConfettiParticle[]>(
@@ -96,12 +138,18 @@ export function CelebrationScene({
 
   useEffect(() => {
     if (burstSignal === 0) return;
-    particles.forEach((p) => {
+    // Alternate between cake firework fountain & higher celebratory bursts
+    particles.forEach((p, idx) => {
       p.active = true;
-      p.pos.set((Math.random() - 0.5) * 1.4, 1.7, (Math.random() - 0.5) * 1.4);
+      const isHighBurst = idx % 3 === 0;
+      p.pos.set(
+        isHighBurst ? (Math.random() - 0.5) * 3.2 : (Math.random() - 0.5) * 1.2,
+        isHighBurst ? 2.6 : 1.6,
+        (Math.random() - 0.5) * 1.2
+      );
       const angle = Math.random() * Math.PI * 2;
-      const force = 1.6 + Math.random() * 4.5;
-      p.vel.set(Math.cos(angle) * force, 4.5 + Math.random() * 5.5, Math.sin(angle) * force * 0.7);
+      const force = 1.6 + Math.random() * 4.8;
+      p.vel.set(Math.cos(angle) * force, 4.5 + Math.random() * 6.0, Math.sin(angle) * force * 0.7);
     });
   }, [burstSignal, particles]);
 
@@ -109,14 +157,21 @@ export function CelebrationScene({
     const dt = Math.min(rawDelta, 0.05);
     const t = clock.elapsedTime;
 
+    if (flamesLit) {
+      litElapsedRef.current += dt;
+    }
+
     if (cakeGroupRef.current && !reducedMotion) {
       cakeGroupRef.current.rotation.y = t * 0.18;
     }
 
+    // Staggered candle lighting one by one
     flameRefs.current.forEach((sprite, i) => {
       if (!sprite) return;
-      sprite.visible = flamesLit;
-      if (flamesLit) {
+      const igniteDelay = reducedMotion ? 0 : i * 0.16;
+      const lit = flamesLit && litElapsedRef.current >= igniteDelay;
+      sprite.visible = lit;
+      if (lit) {
         const flicker = reducedMotion
           ? 1
           : 1 + Math.sin(t * 14 + i * 2) * 0.09 + Math.sin(t * 23 + i) * 0.05;
@@ -129,6 +184,40 @@ export function CelebrationScene({
       flameLightRef.current.intensity += (targetIntensity - flameLightRef.current.intensity) * 0.12;
     }
 
+    // Mic-level radial glow halo ring around the cake
+    if (haloRingRef.current) {
+      const mat = haloRingRef.current.material as THREE.MeshBasicMaterial;
+      const targetScale = 1 + micLevel * 0.45;
+      haloRingRef.current.scale.set(targetScale, targetScale, 1);
+      mat.opacity = flamesLit ? 0.12 + micLevel * 0.75 : 0.05;
+    }
+
+    // Smoke wisps animation
+    if (smokeRef.current) {
+      for (let i = 0; i < smokeCount; i++) {
+        const w = smokeWisps[i];
+        if (!w.active) {
+          dummy.scale.set(0, 0, 0);
+          dummy.updateMatrix();
+          smokeRef.current.setMatrixAt(i, dummy.matrix);
+          continue;
+        }
+        w.life += dt;
+        if (w.life > 1.8) {
+          w.active = false;
+        }
+        w.pos.addScaledVector(w.vel, dt);
+        const s = Math.sin((w.life / 1.8) * Math.PI) * 0.16;
+        dummy.position.copy(w.pos);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(Math.max(0, s));
+        dummy.updateMatrix();
+        smokeRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      smokeRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    // Confetti & firework physics
     if (confettiRef.current) {
       for (let i = 0; i < count; i++) {
         const p = particles[i];
@@ -169,39 +258,63 @@ export function CelebrationScene({
         distance={10}
       />
 
-      {/* Balloon arch backdrop */}
       <group position={[0, -0.35, -2.5]}>
         <ProceduralBalloonArch scale={1.08} />
       </group>
 
-      {/* Main Cake + Candles */}
-      <group ref={cakeGroupRef} position={[0, -0.15, 0]} onClick={onBlowTap}>
-        <ProceduralCake scale={1.02} />
+      {/* Mic-responsive glow halo ring around the cake */}
+      <mesh ref={haloRingRef} position={[0, -0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.42, 1.68, 48]} />
+        <meshBasicMaterial
+          color="#55d8ff"
+          transparent
+          opacity={0.14}
+          blending={THREE.AdditiveBlending}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
 
-        {candlePositions.map((pos, idx) => (
-          <group key={idx} position={pos}>
-            <mesh position={[0, 0.16, 0]}>
-              <cylinderGeometry args={[0.038, 0.038, 0.34, 12]} />
-              <meshStandardMaterial color={candleColors[idx]} roughness={0.35} />
-            </mesh>
-            <sprite
-              ref={(el) => {
-                flameRefs.current[idx] = el;
-              }}
-              position={[0, 0.44, 0]}
-            >
-              <spriteMaterial
-                map={flameTex}
-                blending={THREE.AdditiveBlending}
-                depthWrite={false}
-                transparent
-              />
-            </sprite>
-          </group>
-        ))}
-      </group>
+      <HotspotAffordance
+        label="Tap cake"
+        ringPosition={[0, -0.1, 0]}
+        active={flamesLit}
+        reducedMotion={reducedMotion}
+        onTrigger={onBlowTap}
+      >
+        <group ref={cakeGroupRef} position={[0, -0.15, 0]}>
+          <ProceduralCake scale={1.02} />
 
-      {/* Floating Balloons */}
+          {candlePositions.map((pos, idx) => (
+            <group key={idx} position={pos}>
+              <mesh position={[0, 0.16, 0]}>
+                <cylinderGeometry args={[0.038, 0.038, 0.34, 12]} />
+                <meshStandardMaterial color={candleColors[idx]} roughness={0.35} />
+              </mesh>
+              <sprite
+                ref={(el) => {
+                  flameRefs.current[idx] = el;
+                }}
+                position={[0, 0.44, 0]}
+              >
+                <spriteMaterial
+                  map={flameTex}
+                  blending={THREE.AdditiveBlending}
+                  depthWrite={false}
+                  transparent
+                />
+              </sprite>
+            </group>
+          ))}
+        </group>
+      </HotspotAffordance>
+
+      {/* Smoke wisps */}
+      <instancedMesh ref={smokeRef} args={[undefined, undefined, smokeCount]} frustumCulled={false}>
+        <sphereGeometry args={[0.6, 10, 10]} />
+        <meshBasicMaterial color="#e6e0f8" transparent opacity={0.42} depthWrite={false} />
+      </instancedMesh>
+
       <Float speed={reducedMotion ? 0 : 1.5} floatIntensity={reducedMotion ? 0 : 0.45}>
         <ModelWithFallback
           url="/models/air-balloons.glb"
@@ -211,7 +324,6 @@ export function CelebrationScene({
         />
       </Float>
 
-      {/* Birthday Tiara / Crown */}
       {showCrown && (
         <Float speed={reducedMotion ? 0 : 1.8} floatIntensity={reducedMotion ? 0 : 0.35}>
           <ModelWithFallback
@@ -224,7 +336,6 @@ export function CelebrationScene({
         </Float>
       )}
 
-      {/* Instanced 3D Confetti */}
       <instancedMesh ref={confettiRef} args={[undefined, undefined, count]} frustumCulled={false}>
         <planeGeometry args={[0.11, 0.19]} />
         <meshBasicMaterial side={THREE.DoubleSide} />

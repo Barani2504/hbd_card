@@ -1,5 +1,5 @@
 import { memo, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, events, useFrame, useThree, type RootStore } from '@react-three/fiber';
 import {
   CameraControls,
   Environment,
@@ -16,7 +16,8 @@ import { HeroScene } from './HeroScene';
 import { StoryScenes } from './StoryScenes';
 import { CelebrationScene } from './CelebrationScene';
 import { LetterFrame3D } from './LetterFrame3D';
-import type { QualityTier } from '../hooks/useWebGLSupport';
+import type { QualityTier } from '../hooks/useQuality';
+import { useStoryStore } from '../store/useStoryStore';
 
 preloadCriticalModels();
 
@@ -31,16 +32,13 @@ const CAMERA_PRESETS: Record<StageId, { pos: [number, number, number]; target: [
   finale: { pos: [0, 1.7, 6.9], target: [0, 0.3, 0] },
 };
 
-function ProgressBridge({
-  onProgress,
-}: {
-  onProgress: (percent: number, active: boolean) => void;
-}) {
+function ProgressBridge() {
   const { progress, active, loaded, total } = useProgress();
+  const dispatch = useStoryStore((s) => s.dispatch);
   useEffect(() => {
     const effectivePercent = total > 0 && loaded >= total && !active ? 100 : progress;
-    onProgress(effectivePercent, active);
-  }, [progress, active, loaded, total, onProgress]);
+    dispatch({ type: 'SET_PROGRESS', percent: effectivePercent, active });
+  }, [progress, active, loaded, total, dispatch]);
   return null;
 }
 
@@ -90,87 +88,139 @@ function StageCameraControls({
   );
 }
 
-function ParallaxGroup({
+function ParallaxAndSwayGroup({
   reducedMotion,
+  stage,
   children,
 }: {
   reducedMotion: boolean;
+  stage: StageId;
   children: React.ReactNode;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const pointer = useRef({ x: 0, y: 0 });
+  const gyro = useRef({ x: 0, y: 0 });
+  const transitionScale = useRef(1);
+  const prevStage = useRef(stage);
+
+  useEffect(() => {
+    if (prevStage.current !== stage && !reducedMotion) {
+      transitionScale.current = 0.93;
+    }
+    prevStage.current = stage;
+  }, [stage, reducedMotion]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       pointer.current.x = e.clientX / window.innerWidth - 0.5;
       pointer.current.y = e.clientY / window.innerHeight - 0.5;
     };
+    const onOrient = (e: DeviceOrientationEvent) => {
+      if (e.gamma !== null && e.beta !== null) {
+        gyro.current.x = Math.max(-1, Math.min(1, e.gamma / 45)) * 0.5;
+        gyro.current.y = Math.max(-1, Math.min(1, (e.beta - 45) / 45)) * 0.5;
+      }
+    };
     window.addEventListener('pointermove', onMove, { passive: true });
-    return () => window.removeEventListener('pointermove', onMove);
+    window.addEventListener('deviceorientation', onOrient, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('deviceorientation', onOrient);
+    };
   }, []);
 
-  useFrame((_, rawDelta) => {
+  useFrame(({ clock }, rawDelta) => {
     if (!groupRef.current) return;
     const dt = Math.min(rawDelta, 0.05);
-    const tx = reducedMotion ? 0 : pointer.current.x * 0.12;
-    const ty = reducedMotion ? 0 : -pointer.current.y * 0.08;
+    const t = clock.elapsedTime;
+    const swayX = reducedMotion ? 0 : Math.sin(t * 0.65) * 0.014;
+    const swayY = reducedMotion ? 0 : Math.cos(t * 0.5) * 0.01;
+    const tx = reducedMotion ? 0 : (pointer.current.x + gyro.current.x) * 0.12 + swayX;
+    const ty = reducedMotion ? 0 : -(pointer.current.y + gyro.current.y) * 0.08 + swayY;
     const alpha = reducedMotion ? 1 : 1 - Math.exp(-dt * 5);
+
     groupRef.current.rotation.y += (tx - groupRef.current.rotation.y) * alpha;
     groupRef.current.rotation.x += (ty - groupRef.current.rotation.x) * alpha;
+
+    transitionScale.current += (1 - transitionScale.current) * Math.min(1, dt * 8);
+    groupRef.current.scale.setScalar(transitionScale.current);
   });
 
   return <group ref={groupRef}>{children}</group>;
 }
 
 export interface BirthdayCanvasProps {
-  stage: StageId;
   isDark: boolean;
-  lightsOn: boolean;
-  doorOpen: boolean;
-  giftUnwrapped: boolean;
-  flamesLit: boolean;
-  burstSignal: number;
   photoUrl: string;
   reducedMotion: boolean;
   visible: boolean;
   quality: QualityTier;
+  micLevel: number;
   eventSourceRef?: RefObject<HTMLDivElement | null>;
-  onContextLostFallback?: () => void;
   onToggleLights: () => void;
   onOpenDoor: () => void;
   onReturnInside: () => void;
   onUnwrapGift: () => void;
   onBlowTap: () => void;
-  onProgress: (percent: number, active: boolean) => void;
+}
+
+function createUiAwareEvents(store: RootStore) {
+  const manager = events(store);
+  if (manager.handlers) {
+    const wrapped = { ...manager.handlers };
+    for (const key of Object.keys(wrapped) as Array<keyof typeof wrapped>) {
+      const fn = wrapped[key];
+      wrapped[key] = (ev: Event) => {
+        const target = ev.target as Element | null;
+        if (
+          target?.closest?.(
+            'header, main, [role="dialog"], [role="status"], button, a, input, select, textarea'
+          )
+        ) {
+          return;
+        }
+        fn(ev);
+      };
+    }
+    manager.handlers = wrapped;
+  }
+  return manager;
 }
 
 const BirthdayCanvas = memo(function BirthdayCanvas({
-  stage,
   isDark,
-  lightsOn,
-  doorOpen,
-  giftUnwrapped,
-  flamesLit,
-  burstSignal,
   photoUrl,
   reducedMotion,
   visible,
   quality: initialQuality,
+  micLevel,
   eventSourceRef,
-  onContextLostFallback,
   onToggleLights,
   onOpenDoor,
   onReturnInside,
   onUnwrapGift,
   onBlowTap,
-  onProgress,
 }: BirthdayCanvasProps) {
+  const stage = useStoryStore((s) => s.stage);
+  const gatePassed = useStoryStore((s) => s.gatePassed);
+  const lightsOn = useStoryStore((s) => s.lightsOn);
+  const doorOpen = useStoryStore((s) => s.doorOpen);
+  const giftUnwrapped = useStoryStore((s) => s.giftUnwrapped);
+  const flamesLit = useStoryStore((s) => s.flamesLit);
+  const burstSignal = useStoryStore((s) => s.burstSignal);
+  const dispatch = useStoryStore((s) => s.dispatch);
+
   const [runtimeQuality, setRuntimeQuality] = useState<QualityTier>(initialQuality);
   const [contextLost, setContextLost] = useState(false);
 
   useEffect(() => {
     preloadModelsForStage(stage);
   }, [stage]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-quality', runtimeQuality);
+  }, [runtimeQuality]);
+
   const isDarkRoomDim = stage === 'dark-room' && !lightsOn;
   const maxDpr = runtimeQuality === 'low' ? 1.25 : 2;
   const eventSource =
@@ -190,6 +240,7 @@ const BirthdayCanvas = memo(function BirthdayCanvas({
         camera={{ position: [0, 1.7, 7.1], fov: 42, near: 0.1, far: 100 }}
         eventSource={eventSource ?? undefined}
         eventPrefix="client"
+        events={createUiAwareEvents}
         gl={{
           antialias: runtimeQuality !== 'low',
           alpha: true,
@@ -201,58 +252,53 @@ const BirthdayCanvas = memo(function BirthdayCanvas({
           const handleLost = (e: Event) => {
             e.preventDefault();
             setContextLost(true);
-            onContextLostFallback?.();
+            dispatch({ type: 'SET_WEBGL_LOST', lost: true });
           };
           const handleRestored = () => {
             setContextLost(false);
+            dispatch({ type: 'SET_WEBGL_LOST', lost: false });
           };
           canvas.addEventListener('webglcontextlost', handleLost, false);
           canvas.addEventListener('webglcontextrestored', handleRestored, false);
         }}
       >
         <PerformanceMonitor
-          onDecline={() =>
-            setRuntimeQuality((q) => (q === 'high' ? 'medium' : 'low'))
-          }
-          onIncline={() =>
-            setRuntimeQuality((q) => (q === 'low' ? 'medium' : 'high'))
-          }
+          onDecline={() => setRuntimeQuality((q) => (q === 'high' ? 'medium' : 'low'))}
+          onIncline={() => setRuntimeQuality((q) => (q === 'low' ? 'medium' : 'high'))}
         />
 
-        <ProgressBridge onProgress={onProgress} />
+        <ProgressBridge />
         <StageCameraControls stage={stage} reducedMotion={reducedMotion} />
 
+        {/* Distinct light vs dark theme lighting presets */}
         <hemisphereLight
           args={[
-            isDarkRoomDim ? '#2b2250' : '#ffffff',
-            isDarkRoomDim ? '#090518' : '#7c5cff',
-            isDarkRoomDim ? 0.25 : 0.95,
+            isDarkRoomDim ? '#2b2250' : isDark ? '#e6deff' : '#fff8f3',
+            isDarkRoomDim ? '#090518' : isDark ? '#4a2b8f' : '#d6c2ff',
+            isDarkRoomDim ? 0.25 : isDark ? 0.85 : 1.15,
           ]}
         />
         <directionalLight
           position={[4, 8, 6]}
-          intensity={isDarkRoomDim ? 0.15 : 1.15}
-          color="#fff9f0"
+          intensity={isDarkRoomDim ? 0.15 : isDark ? 1.0 : 1.35}
+          color={isDark ? '#fff5eb' : '#ffffff'}
         />
         <pointLight
           position={[-5, 3, 4]}
-          intensity={isDarkRoomDim ? 0.1 : 1.5}
+          intensity={isDarkRoomDim ? 0.1 : isDark ? 1.6 : 1.1}
           color="#ff4fa3"
           distance={20}
         />
         <pointLight
           position={[5, 2, -2]}
-          intensity={isDarkRoomDim ? 0.1 : 1.1}
+          intensity={isDarkRoomDim ? 0.1 : isDark ? 1.2 : 0.9}
           color="#55d8ff"
           distance={20}
         />
 
         {!isDarkRoomDim && (
-          <Environment
-            resolution={runtimeQuality === 'low' ? 32 : 64}
-            frames={1}
-          >
-            <Lightformer intensity={2.0} position={[0, 5, 4]} scale={[10, 4, 1]} color="#fff7eb" />
+          <Environment resolution={runtimeQuality === 'low' ? 32 : 64} frames={1}>
+            <Lightformer intensity={isDark ? 1.8 : 2.4} position={[0, 5, 4]} scale={[10, 4, 1]} color="#fff7eb" />
             <Lightformer intensity={1.4} position={[-5, 2, 2]} scale={[6, 6, 1]} color="#ff8fc2" />
             <Lightformer intensity={1.4} position={[5, 2, -2]} scale={[6, 6, 1]} color="#a78bfa" />
           </Environment>
@@ -270,9 +316,11 @@ const BirthdayCanvas = memo(function BirthdayCanvas({
           />
         )}
 
-        <ParallaxGroup reducedMotion={reducedMotion}>
+        <ParallaxAndSwayGroup reducedMotion={reducedMotion} stage={stage}>
           <Suspense fallback={null}>
-            {stage === 'hero' && <HeroScene reducedMotion={reducedMotion} />}
+            {stage === 'hero' && (
+              <HeroScene reducedMotion={reducedMotion} gatePassed={gatePassed} />
+            )}
 
             {(stage === 'dark-room' ||
               stage === 'empty-room' ||
@@ -295,6 +343,7 @@ const BirthdayCanvas = memo(function BirthdayCanvas({
               <CelebrationScene
                 flamesLit={flamesLit}
                 burstSignal={burstSignal}
+                micLevel={micLevel}
                 reducedMotion={reducedMotion}
                 showCrown={stage === 'celebration' || stage === 'finale'}
                 onBlowTap={onBlowTap}
@@ -305,15 +354,11 @@ const BirthdayCanvas = memo(function BirthdayCanvas({
               <LetterFrame3D photoUrl={photoUrl} reducedMotion={reducedMotion} />
             )}
           </Suspense>
-        </ParallaxGroup>
+        </ParallaxAndSwayGroup>
 
         {runtimeQuality === 'high' && !reducedMotion && (
           <EffectComposer multisampling={4}>
-            <Bloom
-              luminanceThreshold={0.88}
-              intensity={0.35}
-              mipmapBlur
-            />
+            <Bloom luminanceThreshold={0.88} intensity={0.35} mipmapBlur />
           </EffectComposer>
         )}
       </Canvas>

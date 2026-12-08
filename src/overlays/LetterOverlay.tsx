@@ -1,5 +1,7 @@
+import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Heart } from 'lucide-react';
 import { formatMessageTemplate } from '../config/card.config';
+import { Button } from '../ui/Button';
 
 interface LetterOverlayProps {
   name: string;
@@ -9,6 +11,7 @@ interface LetterOverlayProps {
   scrollMessage: string;
   photoUrl: string;
   webglActive: boolean;
+  reducedMotion: boolean;
   onBack: () => void;
   onNext: () => void;
 }
@@ -21,6 +24,7 @@ export function LetterOverlay({
   scrollMessage,
   photoUrl,
   webglActive,
+  reducedMotion,
   onBack,
   onNext,
 }: LetterOverlayProps) {
@@ -32,14 +36,18 @@ export function LetterOverlay({
     .map((p) => p.trim())
     .filter(Boolean);
 
-  // Show photo once: inside the 3D frame when WebGL is active, or inline when in 2D fallback
   const showInlinePhoto = Boolean(photoUrl) && !webglActive;
 
   return (
     <section className="pointer-events-none flex flex-1 flex-col justify-end pt-[38dvh] md:grid md:grid-cols-12 md:items-center md:gap-6 md:pt-2">
       <div className="hidden md:block md:col-span-6" aria-hidden="true" />
 
-      <article className="pointer-events-auto glass-panel flex max-h-[54dvh] w-full flex-col rounded-t-3xl rounded-b-2xl p-5 sm:p-7 md:col-span-6 md:max-h-[74dvh] md:rounded-3xl">
+      <motion.article
+        initial={reducedMotion ? false : { opacity: 0, y: 24, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.35, ease: 'easeOut' }}
+        className="pointer-events-auto glass-panel flex max-h-[54dvh] w-full flex-col rounded-t-3xl rounded-b-2xl p-5 sm:p-7 md:col-span-6 md:max-h-[74dvh] md:rounded-3xl"
+      >
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">
@@ -48,7 +56,7 @@ export function LetterOverlay({
             <h2
               tabIndex={-1}
               data-stage-heading
-              className="text-xl font-extrabold outline-none sm:text-2xl"
+              className="font-display text-xl font-bold outline-none sm:text-2xl"
             >
               For <span className="gradient-text">{nickname || name}</span>
             </h2>
@@ -78,41 +86,36 @@ export function LetterOverlay({
           </p>
 
           {paragraphs.map((para, idx) => (
-            <p key={idx} className="whitespace-pre-line text-[var(--muted)]">
+            <motion.p
+              key={idx}
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: reducedMotion ? 0 : 0.1 + idx * 0.12, duration: 0.3 }}
+              className="whitespace-pre-line text-[var(--muted)]"
+            >
               {para}
-            </p>
+            </motion.p>
           ))}
 
           {senderName && (
-            <p className="pt-2 text-right font-semibold text-[var(--fg)]">
+            <p className="font-script pt-2 text-right text-2xl font-semibold text-[var(--fg)]">
               — {senderName}
             </p>
           )}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4">
-          <button
-            type="button"
-            onClick={onBack}
-            className="glass-pill touch-target inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[var(--fg)]"
-          >
+          <Button variant="glass" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to Cake
-          </button>
+          </Button>
 
-          <button
-            type="button"
-            onClick={onNext}
-            className="touch-target inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.03]"
-            style={{
-              background: 'linear-gradient(100deg, var(--accent-a), var(--accent-b))',
-            }}
-          >
+          <Button variant="primary" onClick={onNext}>
             Continue to Finale
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
-      </article>
+      </motion.article>
     </section>
   );
 }

@@ -2,12 +2,22 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
+  --font-sans: 'Sora', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces', 'Sora', Georgia, serif;
+  --font-script: 'Caveat', cursive;
+
+  --radius-card: 24px;
+  --radius-pill: 9999px;
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
   --bg1: #fff3f8;
   --bg2: #e4dbff;
   --fg: #241447;
   --muted: #5a4985;
-  --glass: rgba(255, 255, 255, 0.84);
-  --glass-strong: rgba(255, 255, 255, 0.94);
+  --glass: rgba(255, 255, 255, 0.86);
+  --glass-strong: rgba(255, 255, 255, 0.95);
   --surface-subtle: rgba(120, 80, 200, 0.08);
   --surface-track: rgba(36, 20, 71, 0.14);
   --surface-scrim: rgba(18, 10, 38, 0.56);
@@ -26,8 +36,8 @@
   --bg2: #240c4b;
   --fg: #ffffff;
   --muted: #cec4ef;
-  --glass: rgba(22, 13, 48, 0.72);
-  --glass-strong: rgba(26, 15, 58, 0.9);
+  --glass: rgba(22, 13, 48, 0.76);
+  --glass-strong: rgba(26, 15, 58, 0.92);
   --surface-subtle: rgba(255, 255, 255, 0.08);
   --surface-track: rgba(255, 255, 255, 0.14);
   --surface-scrim: rgba(6, 3, 18, 0.72);
@@ -51,10 +61,12 @@ body,
   min-height: 100dvh;
   margin: 0;
   padding: 0;
+  overscroll-behavior: none;
+  touch-action: manipulation;
 }
 
 body {
-  font-family: 'Sora', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   color: var(--fg);
   background: radial-gradient(80% 65% at 50% 35%, var(--bg2), var(--bg1));
   overflow-x: hidden;
@@ -65,12 +77,20 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-script {
+  font-family: var(--font-script);
+}
+
 .aurora-blob {
   position: fixed;
-  width: 56vmax;
-  height: 56vmax;
+  width: 44vmax;
+  height: 44vmax;
   border-radius: 9999px;
-  opacity: 0.34;
+  opacity: 0.32;
   pointer-events: none;
   z-index: 0;
   will-change: transform;
@@ -79,54 +99,61 @@ body {
 
 .aurora-blob-1 {
   background: radial-gradient(circle at center, var(--accent-a) 0%, transparent 68%);
-  left: -16vmax;
-  top: -14vmax;
+  left: -14vmax;
+  top: -12vmax;
 }
 
 .aurora-blob-2 {
   background: radial-gradient(circle at center, var(--accent-b) 0%, transparent 68%);
-  right: -16vmax;
-  bottom: -16vmax;
+  right: -14vmax;
+  bottom: -14vmax;
   animation-delay: -6s;
 }
 
 .aurora-blob-3 {
   background: radial-gradient(circle at center, var(--accent-d) 0%, transparent 68%);
-  left: 26vw;
-  bottom: -24vmax;
-  opacity: 0.22;
+  left: 28vw;
+  bottom: -22vmax;
+  opacity: 0.2;
   animation-delay: -11s;
 }
 
 @keyframes aurora-drift {
   to {
-    transform: translate(7vmax, 5vmax) scale(1.14);
+    transform: translate(6vmax, 4vmax) scale(1.1);
   }
 }
 
 .glass-panel {
   background: var(--glass);
   border: 1px solid var(--line);
-  border-radius: 24px;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-glow);
 }
 
 .glass-heading {
   background: var(--glass);
   border: 1px solid var(--line);
-  border-radius: 24px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: var(--radius-card);
 }
 
 .glass-pill {
   background: var(--glass);
   border: 1px solid var(--line);
-  border-radius: 9999px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: var(--radius-pill);
+}
+
+:root[data-quality='high'] .glass-panel,
+:root[data-quality='high'] .glass-heading,
+:root[data-quality='high'] .glass-pill {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.btn-primary {
+  border-radius: var(--radius-pill);
+  background: linear-gradient(100deg, var(--accent-a), var(--accent-b));
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .gradient-text {
@@ -150,8 +177,32 @@ body {
   outline-offset: 3px;
 }
 
+@keyframes pulse-ring {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.25;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2s ease-in-out infinite;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .landscape-compact {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .aurora-blob {
+  .aurora-blob,
+  .animate-pulse-ring {
     animation: none !important;
   }
   *,

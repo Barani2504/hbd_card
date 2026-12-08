@@ -3,9 +3,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 export type SfxName = 'switch' | 'door' | 'spooky' | 'gift' | 'blow' | 'confetti' | 'chime';
 export type AmbientMood = 'none' | 'calm' | 'spooky' | 'party';
 
-const MUTE_KEY = 'hbd-muted';
+export const MUTE_KEY = 'hbd-muted';
 const BASE_MASTER_GAIN = 0.45;
 const DUCKED_MASTER_GAIN = 0.07;
+
+const WAV_URLS: Partial<Record<SfxName | 'ambient', string>> = {
+  switch: '/audio/switch.wav',
+  door: '/audio/door.wav',
+  spooky: '/audio/spooky.wav',
+  gift: '/audio/gift.wav',
+  blow: '/audio/blow.wav',
+  ambient: '/audio/ambient.wav',
+};
 
 const HBD_NOTES: Array<[number, number]> = [
   [261.63, 0.45],
@@ -38,34 +47,62 @@ const HBD_NOTES: Array<[number, number]> = [
 const CALM_CHORDS = [261.63, 329.63, 392.0, 493.88, 523.25];
 const SPOOKY_NOTES = [220.0, 233.08, 261.63, 311.13, 207.65];
 
+export function resolveInitialMuted(storage?: Pick<Storage, 'getItem'> | null): boolean {
+  try {
+    return storage?.getItem(MUTE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function computeMasterGainValue(muted: boolean, ducked: boolean): number {
+  if (muted) return 0;
+  return ducked ? DUCKED_MASTER_GAIN : BASE_MASTER_GAIN;
+}
+
 export function useAudioEngine() {
   const ctxRef = useRef<AudioContext | null>(null);
   const masterRef = useRef<GainNode | null>(null);
+  const buffersRef = useRef<Partial<Record<SfxName | 'ambient', AudioBuffer>>>({});
+  const ambientSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const loadingBuffersRef = useRef(false);
   const loopTimerRef = useRef<number | null>(null);
   const noteIdxRef = useRef(0);
   const moodRef = useRef<AmbientMood>('none');
   const duckedRef = useRef(false);
 
   const [unlocked, setUnlocked] = useState(false);
-  const [muted, setMuted] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(MUTE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [muted, setMuted] = useState<boolean>(() =>
+    resolveInitialMuted(typeof window !== 'undefined' ? window.localStorage : null)
+  );
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
   const syncMasterGain = useCallback(() => {
     if (masterRef.current && ctxRef.current) {
-      const target = mutedRef.current
-        ? 0
-        : duckedRef.current
-          ? DUCKED_MASTER_GAIN
-          : BASE_MASTER_GAIN;
+      const target = computeMasterGainValue(mutedRef.current, duckedRef.current);
       masterRef.current.gain.setTargetAtTime(target, ctxRef.current.currentTime, 0.06);
     }
+  }, []);
+
+  const preloadWavBuffers = useCallback(async (ctx: AudioContext) => {
+    if (loadingBuffersRef.current) return;
+    loadingBuffersRef.current = true;
+    await Promise.all(
+      (Object.entries(WAV_URLS) as Array<[SfxName | 'ambient', string]>).map(
+        async ([key, url]) => {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) return;
+            const arr = await res.arrayBuffer();
+            const decoded = await ctx.decodeAudioData(arr);
+            buffersRef.current[key] = decoded;
+          } catch {
+            // Fall back to procedural synth
+          }
+        }
+      )
+    );
   }, []);
 
   const ensureContext = useCallback(() => {
@@ -78,13 +115,14 @@ export function useAudioEngine() {
     if (!ctxRef.current) {
       const ctx = new AudioCtx();
       const master = ctx.createGain();
-      master.gain.value = mutedRef.current ? 0 : BASE_MASTER_GAIN;
+      master.gain.value = computeMasterGainValue(mutedRef.current, duckedRef.current);
       master.connect(ctx.destination);
       ctxRef.current = ctx;
       masterRef.current = master;
+      void preloadWavBuffers(ctx);
     }
     return ctxRef.current;
-  }, []);
+  }, [preloadWavBuffers]);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -170,6 +208,19 @@ export function useAudioEngine() {
       const master = masterRef.current;
       if (!ctx || !master || mutedRef.current || ctx.state !== 'running') return;
 
+      // Prefer decoded CC0 WAV buffer when available
+      const buf = buffersRef.current[name];
+      if (buf) {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.value = 0.85;
+        src.connect(g);
+        g.connect(master);
+        src.start();
+        return;
+      }
+
       switch (name) {
         case 'switch': {
           playTone(920, 0.06, 'triangle', 0.25, 0);
@@ -243,15 +294,42 @@ export function useAudioEngine() {
       window.clearTimeout(loopTimerRef.current);
       loopTimerRef.current = null;
     }
+    if (ambientSourceRef.current) {
+      try {
+        ambientSourceRef.current.stop();
+      } catch {
+        // ignore already stopped
+      }
+      ambientSourceRef.current = null;
+    }
   }, []);
 
   const setAmbientMood = useCallback(
     (mood: AmbientMood) => {
-      if (moodRef.current === mood && loopTimerRef.current !== null) return;
+      if (moodRef.current === mood && (loopTimerRef.current !== null || ambientSourceRef.current !== null)) {
+        return;
+      }
       moodRef.current = mood;
       noteIdxRef.current = 0;
       stopAmbient();
       if (mood === 'none') return;
+
+      // Use decoded ambient WAV loop for calm background when ready
+      const ctx = ctxRef.current;
+      const master = masterRef.current;
+      const ambBuf = buffersRef.current.ambient;
+      if (mood === 'calm' && ambBuf && ctx && master && ctx.state === 'running') {
+        const src = ctx.createBufferSource();
+        src.buffer = ambBuf;
+        src.loop = true;
+        const g = ctx.createGain();
+        g.gain.value = 0.25;
+        src.connect(g);
+        g.connect(master);
+        src.start();
+        ambientSourceRef.current = src;
+        return;
+      }
 
       const step = () => {
         if (moodRef.current === 'none') return;

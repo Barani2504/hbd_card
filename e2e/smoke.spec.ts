@@ -11,21 +11,21 @@ async function exploreAllChapters(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: /Begin the Story/i }).click();
 
   // Chapter 1: Dark Room -> switch on lights -> Next
-  await expect(page.getByText(/Chapter 1 of 4/i)).toBeVisible();
+  await expect(page.getByText(/The Dark Room/i).first()).toBeVisible();
   await page.getByRole('button', { name: /Switch On the Light/i }).click();
   await page.getByRole('button', { name: /Continue to Room/i }).click();
 
   // Chapter 2: Empty Room -> open door -> Next
-  await expect(page.getByText(/Chapter 2 of 4/i)).toBeVisible();
+  await expect(page.getByText(/The Empty Room/i).first()).toBeVisible();
   await page.getByRole('button', { name: /Open the Door/i }).click();
   await page.getByRole('button', { name: /Step into Hallway/i }).click();
 
   // Chapter 3: Hallway -> return inside
-  await expect(page.getByText(/Chapter 3 of 4/i)).toBeVisible();
+  await expect(page.getByText(/The Spooky Hallway/i).first()).toBeVisible();
   await page.getByRole('button', { name: /Go Back Inside/i }).click();
 
   // Chapter 4: Gift -> unwrap -> reveal celebration
-  await expect(page.getByText(/Chapter 4 of 4/i)).toBeVisible();
+  await expect(page.getByText(/The Surprise Gift/i).first()).toBeVisible();
   await page.getByRole('button', { name: /Unwrap the Gift/i }).click();
   await page.getByRole('button', { name: /Reveal Celebration/i }).click();
 }

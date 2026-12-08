@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
 import { ExternalLink, Flower2, WifiOff } from 'lucide-react';
 import { Modal } from '../ui/Modal';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
 export function FlowerCrownModal({
   open,
@@ -9,20 +9,7 @@ export function FlowerCrownModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const [online, setOnline] = useState(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine
-  );
-
-  useEffect(() => {
-    const onOnline = () => setOnline(true);
-    const onOffline = () => setOnline(false);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, []);
+  const online = useOnlineStatus();
 
   return (
     <Modal

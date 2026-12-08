@@ -1,6 +1,6 @@
-import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useGLTF } from '@react-three/drei';
+import { Html, useGLTF } from '@react-three/drei';
 import { easing } from 'maath';
 import * as THREE from 'three';
 
@@ -8,6 +8,7 @@ useGLTF.setDecoderPath('/draco/');
 
 interface ErrorBoundaryProps {
   fallback: ReactNode;
+  onRetry: () => void;
   children: ReactNode;
 }
 
@@ -23,7 +24,25 @@ class ModelErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   }
 
   render() {
-    if (this.state.hasError) return this.props.fallback;
+    if (this.state.hasError) {
+      return (
+        <group>
+          {this.props.fallback}
+          <Html position={[0, -0.4, 0]} center zIndexRange={[5, 0]}>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false });
+                this.props.onRetry();
+              }}
+              className="glass-pill pointer-events-auto px-3 py-1 text-[11px] font-semibold text-[var(--fg)]"
+            >
+              Retry 3D Model
+            </button>
+          </Html>
+        </group>
+      );
+    }
     return this.props.children;
   }
 }
@@ -158,8 +177,12 @@ export function ModelWithFallback({
   emissiveTint?: string;
   emissiveIntensity?: number;
 }) {
+  const [retryKey, setRetryKey] = useState(0);
+
   return (
     <ModelErrorBoundary
+      key={retryKey}
+      onRetry={() => setRetryKey((k) => k + 1)}
       fallback={
         <group position={position} rotation={rotation} onClick={onClick}>
           {fallback}

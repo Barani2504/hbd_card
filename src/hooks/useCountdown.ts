@@ -3,7 +3,7 @@ import {
   evaluateCountdown,
   getZonedMidnightUtcMs,
   normalizeTimeZone,
-  parseIsoDate,
+  parseBirthdayDate,
   type CardMode,
   type CountdownEvaluation,
 } from '../lib/timer';
@@ -121,8 +121,8 @@ export function useCoarseCardMode(options: {
   timeZone: string;
   forceParty?: boolean;
 }): CountdownEvaluation {
-  const parsed = parseIsoDate(options.birthdayDate);
   const tz = normalizeTimeZone(options.timeZone);
+  const parsed = parseBirthdayDate(options.birthdayDate, { timeZone: tz });
   const targetMs = parsed
     ? getZonedMidnightUtcMs(parsed.year, parsed.month, parsed.day, tz)
     : null;
