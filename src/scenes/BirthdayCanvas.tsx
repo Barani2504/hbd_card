@@ -11,7 +11,7 @@ import {
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import type { StageId } from './sceneTypes';
-import { preloadCriticalModels, preloadModelsForStage } from './ModelWithFallback';
+import { preloadCriticalModels, preloadModelsForStage } from './preloadModels';
 import { HeroScene } from './HeroScene';
 import { StoryScenes } from './StoryScenes';
 import { CelebrationScene } from './CelebrationScene';

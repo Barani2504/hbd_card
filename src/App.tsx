@@ -83,6 +83,8 @@ export default function App() {
   const [gatePassed, setGatePassed] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
   const [assetsReady, setAssetsReady] = useState(false);
+  const [webglLost, setWebglLost] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<StageId>(() =>
     effectiveForceParty ? 'celebration' : 'hero'
   );
@@ -245,9 +247,6 @@ export default function App() {
   useEffect(() => {
     document.title = stageTitle;
   }, [stageTitle]);
-
-  const rootRef = useRef<HTMLDivElement>(null);
-  const [webglLost, setWebglLost] = useState(false);
 
   const fallback2d = (
     <Fallback2D
