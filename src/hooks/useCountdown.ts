@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import {
   evaluateCountdown,
   getZonedMidnightUtcMs,
@@ -127,8 +127,8 @@ export function useCoarseCardMode(options: {
     ? getZonedMidnightUtcMs(parsed.year, parsed.month, parsed.day, tz)
     : null;
 
-  const midnightTick = useSyncExternalStore(
-    (onChange) => {
+  const subscribeMidnight = useCallback(
+    (onChange: () => void) => {
       const unsub = subscribeNoop(onChange);
       if (targetMs === null || typeof window === 'undefined') return unsub;
       const diff = targetMs - Date.now();
@@ -146,6 +146,11 @@ export function useCoarseCardMode(options: {
         document.removeEventListener('visibilitychange', onVis);
       };
     },
+    [targetMs]
+  );
+
+  const midnightTick = useSyncExternalStore(
+    subscribeMidnight,
     () => {
       if (!parsed || targetMs === null) return 'none';
       return Date.now() >= targetMs ? 'reached' : 'waiting';
