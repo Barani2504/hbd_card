@@ -20,12 +20,8 @@ export function HeroScene({ reducedMotion }: { reducedMotion: boolean }) {
 
   return (
     <group position={[0, -0.95, 0]}>
-      <group ref={cakeGroupRef} position={[0, -0.25, 0]}>
-        <ModelWithFallback
-          url="/models/birthday-cake.glb"
-          targetSize={1.95}
-          fallback={<ProceduralCake scale={0.95} />}
-        />
+      <group ref={cakeGroupRef} position={[0, -0.1, 0]}>
+        <ProceduralCake scale={0.98} />
       </group>
 
       <Float

@@ -65,7 +65,7 @@ export function StoryOverlay({
         exit={reducedMotion ? undefined : { opacity: 0, y: -12 }}
         className="pointer-events-none flex flex-1 flex-col items-center justify-between gap-4 py-2 text-center"
       >
-        <div className="pointer-events-auto max-w-2xl">
+        <div className="pointer-events-none max-w-2xl">
           <span className="glass-pill inline-block px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--fg)]">
             {chipLabel}
           </span>
@@ -90,10 +90,12 @@ export function StoryOverlay({
           </p>
         </div>
 
-        <div className="pointer-events-auto flex w-full max-w-xl flex-col items-center gap-4">
-          <CountdownHUD countdown={countdown} reducedMotion={reducedMotion} />
+        <div className="pointer-events-none flex w-full max-w-xl flex-col items-center gap-4">
+          <div className="pointer-events-auto w-full">
+            <CountdownHUD countdown={countdown} reducedMotion={reducedMotion} />
+          </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={onStartStory}

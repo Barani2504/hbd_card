@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -231,6 +232,9 @@ export default function App() {
     document.title = stageTitle;
   }, [stageTitle]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [webglLost, setWebglLost] = useState(false);
+
   const fallback2d = (
     <Fallback2D
       stage={stage}
@@ -242,7 +246,7 @@ export default function App() {
   );
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col overflow-x-hidden">
+    <div ref={rootRef} className="relative flex min-h-[100dvh] flex-col overflow-x-hidden">
       {/* Dreamy Aurora Background */}
       <div aria-hidden="true">
         <div className="aurora-blob aurora-blob-1" />
@@ -251,7 +255,7 @@ export default function App() {
       </div>
 
       {/* 3D WebGL Canvas (lazy-loaded after gesture gate, with graceful 2D fallback) */}
-      {webglSupported && gatePassed ? (
+      {webglSupported && !webglLost && gatePassed ? (
         <CanvasErrorBoundary fallback={fallback2d}>
           <Suspense fallback={fallback2d}>
             <LazyBirthdayCanvas
@@ -266,6 +270,8 @@ export default function App() {
               reducedMotion={reducedMotion}
               visible={pageVisible}
               quality={quality}
+              eventSourceRef={rootRef}
+              onContextLostFallback={() => setWebglLost(true)}
               onToggleLights={handleToggleLights}
               onOpenDoor={handleOpenDoor}
               onReturnInside={handleReturnInside}
@@ -280,16 +286,16 @@ export default function App() {
       )}
 
       {/* Persistent Top Controls */}
-      <header className="relative z-20 flex items-center justify-between gap-3 px-4 pt-3 sm:px-6 sm:pt-5">
+      <header className="pointer-events-none relative z-20 flex items-center justify-between gap-3 px-4 pt-3 sm:px-6 sm:pt-5">
         <button
           type="button"
           onClick={() => goToStage('hero')}
-          className="glass-pill touch-target px-4 py-2 text-xs font-bold tracking-wide text-[var(--fg)] transition hover:scale-[1.03]"
+          className="glass-pill touch-target pointer-events-auto px-4 py-2 text-xs font-bold tracking-wide text-[var(--fg)] transition hover:scale-[1.03]"
         >
           ✦ {config.name}
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="pointer-events-auto flex items-center gap-2">
           <button
             type="button"
             onClick={audio.toggleMute}
@@ -312,7 +318,7 @@ export default function App() {
       </header>
 
       {/* Main Stage UI */}
-      <main className="relative z-10 flex flex-1 flex-col justify-between px-4 pb-5 pt-2 sm:px-6 sm:pb-7">
+      <main className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between px-4 pb-5 pt-2 sm:px-6 sm:pb-7">
         <AnimatePresence mode="wait">
           {(stage === 'hero' ||
             stage === 'dark-room' ||

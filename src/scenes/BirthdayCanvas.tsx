@@ -1,6 +1,13 @@
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, OrbitControls, Stars, useProgress } from '@react-three/drei';
+import {
+  CameraControls,
+  Environment,
+  Lightformer,
+  PerformanceMonitor,
+  Stars,
+  useProgress,
+} from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import type { StageId } from './sceneTypes';
@@ -33,16 +40,60 @@ function ProgressBridge({
   return null;
 }
 
-function CameraRig({
+function StageCameraControls({
   stage,
   reducedMotion,
 }: {
   stage: StageId;
   reducedMotion: boolean;
 }) {
-  const { camera, size } = useThree();
-  const targetVec = useRef(new THREE.Vector3(0, 0.2, 0));
-  const posVec = useRef(new THREE.Vector3(0, 1.4, 6.2));
+  const controlsRef = useRef<React.ComponentRef<typeof CameraControls>>(null);
+  const { size } = useThree();
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const preset = CAMERA_PRESETS[stage];
+    const aspect = size.width / Math.max(1, size.height);
+    const portraitBoost = aspect < 0.75 ? 1.8 : aspect < 1 ? 0.9 : 0;
+
+    const animate = initializedRef.current && !reducedMotion;
+    initializedRef.current = true;
+    void controls.setLookAt(
+      preset.pos[0],
+      preset.pos[1],
+      preset.pos[2] + portraitBoost,
+      preset.target[0],
+      preset.target[1],
+      preset.target[2],
+      animate
+    );
+  }, [stage, size.width, size.height, reducedMotion]);
+
+  return (
+    <CameraControls
+      ref={controlsRef}
+      makeDefault
+      smoothTime={0.45}
+      minAzimuthAngle={-Math.PI * 0.45}
+      maxAzimuthAngle={Math.PI * 0.45}
+      minPolarAngle={Math.PI * 0.2}
+      maxPolarAngle={Math.PI * 0.65}
+      dollySpeed={0}
+      truckSpeed={0}
+    />
+  );
+}
+
+function ParallaxGroup({
+  reducedMotion,
+  children,
+}: {
+  reducedMotion: boolean;
+  children: React.ReactNode;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
   const pointer = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -55,27 +106,16 @@ function CameraRig({
   }, []);
 
   useFrame((_, rawDelta) => {
+    if (!groupRef.current) return;
     const dt = Math.min(rawDelta, 0.05);
-    const preset = CAMERA_PRESETS[stage];
-    const aspect = size.width / Math.max(1, size.height);
-    const portraitBoost = aspect < 0.75 ? 1.8 : aspect < 1 ? 0.9 : 0;
-
-    const px = reducedMotion ? 0 : pointer.current.x * 0.45;
-    const py = reducedMotion ? 0 : pointer.current.y * 0.25;
-
-    posVec.current.set(
-      preset.pos[0] + px,
-      preset.pos[1] - py,
-      preset.pos[2] + portraitBoost
-    );
-    targetVec.current.set(...preset.target);
-
-    const alpha = reducedMotion ? 1 : 1 - Math.exp(-dt * 4.5);
-    camera.position.lerp(posVec.current, alpha);
-    camera.lookAt(targetVec.current);
+    const tx = reducedMotion ? 0 : pointer.current.x * 0.12;
+    const ty = reducedMotion ? 0 : -pointer.current.y * 0.08;
+    const alpha = reducedMotion ? 1 : 1 - Math.exp(-dt * 5);
+    groupRef.current.rotation.y += (tx - groupRef.current.rotation.y) * alpha;
+    groupRef.current.rotation.x += (ty - groupRef.current.rotation.x) * alpha;
   });
 
-  return null;
+  return <group ref={groupRef}>{children}</group>;
 }
 
 export interface BirthdayCanvasProps {
@@ -90,6 +130,8 @@ export interface BirthdayCanvasProps {
   reducedMotion: boolean;
   visible: boolean;
   quality: QualityTier;
+  eventSourceRef?: RefObject<HTMLDivElement | null>;
+  onContextLostFallback?: () => void;
   onToggleLights: () => void;
   onOpenDoor: () => void;
   onReturnInside: () => void;
@@ -109,7 +151,9 @@ export default function BirthdayCanvas({
   photoUrl,
   reducedMotion,
   visible,
-  quality,
+  quality: initialQuality,
+  eventSourceRef,
+  onContextLostFallback,
   onToggleLights,
   onOpenDoor,
   onReturnInside,
@@ -117,8 +161,13 @@ export default function BirthdayCanvas({
   onBlowTap,
   onProgress,
 }: BirthdayCanvasProps) {
+  const [runtimeQuality, setRuntimeQuality] = useState<QualityTier>(initialQuality);
+  const [contextLost, setContextLost] = useState(false);
   const isDarkRoomDim = stage === 'dark-room' && !lightsOn;
-  const maxDpr = quality === 'low' ? 1.25 : 2;
+  const maxDpr = runtimeQuality === 'low' ? 1.25 : 2;
+  const eventSource =
+    eventSourceRef?.current ??
+    (typeof document !== 'undefined' ? (document.getElementById('root') ?? undefined) : undefined);
 
   return (
     <div
@@ -129,14 +178,42 @@ export default function BirthdayCanvas({
     >
       <Canvas
         dpr={[1, maxDpr]}
-        frameloop={visible ? 'always' : 'demand'}
-        camera={{ position: [0, 1.4, 6.2], fov: 42, near: 0.1, far: 100 }}
-        gl={{ antialias: quality !== 'low', alpha: true, powerPreference: 'high-performance' }}
+        frameloop={visible && !contextLost ? 'always' : 'demand'}
+        camera={{ position: [0, 1.7, 7.1], fov: 42, near: 0.1, far: 100 }}
+        eventSource={eventSource ?? undefined}
+        eventPrefix="client"
+        gl={{
+          antialias: runtimeQuality !== 'low',
+          alpha: true,
+          powerPreference: 'high-performance',
+        }}
+        onCreated={({ gl }) => {
+          gl.setClearColor(0x000000, 0);
+          const canvas = gl.domElement;
+          const handleLost = (e: Event) => {
+            e.preventDefault();
+            setContextLost(true);
+            onContextLostFallback?.();
+          };
+          const handleRestored = () => {
+            setContextLost(false);
+          };
+          canvas.addEventListener('webglcontextlost', handleLost, false);
+          canvas.addEventListener('webglcontextrestored', handleRestored, false);
+        }}
       >
-        <ProgressBridge onProgress={onProgress} />
-        <CameraRig stage={stage} reducedMotion={reducedMotion} />
+        <PerformanceMonitor
+          onDecline={() =>
+            setRuntimeQuality((q) => (q === 'high' ? 'medium' : 'low'))
+          }
+          onIncline={() =>
+            setRuntimeQuality((q) => (q === 'low' ? 'medium' : 'high'))
+          }
+        />
 
-        {/* Ambient & Rim Lighting */}
+        <ProgressBridge onProgress={onProgress} />
+        <StageCameraControls stage={stage} reducedMotion={reducedMotion} />
+
         <hemisphereLight
           args={[
             isDarkRoomDim ? '#2b2250' : '#ffffff',
@@ -162,11 +239,14 @@ export default function BirthdayCanvas({
           distance={20}
         />
 
-        {!isDarkRoomDim && quality === 'high' && !reducedMotion && (
-          <Environment resolution={64}>
-            <Lightformer intensity={2.2} position={[0, 5, 4]} scale={[10, 4, 1]} color="#fff7eb" />
-            <Lightformer intensity={1.5} position={[-5, 2, 2]} scale={[6, 6, 1]} color="#ff8fc2" />
-            <Lightformer intensity={1.5} position={[5, 2, -2]} scale={[6, 6, 1]} color="#a78bfa" />
+        {!isDarkRoomDim && (
+          <Environment
+            resolution={runtimeQuality === 'low' ? 32 : 64}
+            frames={1}
+          >
+            <Lightformer intensity={2.0} position={[0, 5, 4]} scale={[10, 4, 1]} color="#fff7eb" />
+            <Lightformer intensity={1.4} position={[-5, 2, 2]} scale={[6, 6, 1]} color="#ff8fc2" />
+            <Lightformer intensity={1.4} position={[5, 2, -2]} scale={[6, 6, 1]} color="#a78bfa" />
           </Environment>
         )}
 
@@ -174,7 +254,7 @@ export default function BirthdayCanvas({
           <Stars
             radius={45}
             depth={25}
-            count={quality === 'low' ? 350 : 900}
+            count={runtimeQuality === 'low' ? 300 : 850}
             factor={3}
             saturation={0.5}
             fade
@@ -182,56 +262,48 @@ export default function BirthdayCanvas({
           />
         )}
 
-        <Suspense fallback={null}>
-          {stage === 'hero' && <HeroScene reducedMotion={reducedMotion} />}
+        <ParallaxGroup reducedMotion={reducedMotion}>
+          <Suspense fallback={null}>
+            {stage === 'hero' && <HeroScene reducedMotion={reducedMotion} />}
 
-          {(stage === 'dark-room' ||
-            stage === 'empty-room' ||
-            stage === 'hallway' ||
-            stage === 'gift') && (
-            <StoryScenes
-              stage={stage}
-              lightsOn={lightsOn}
-              doorOpen={doorOpen}
-              giftUnwrapped={giftUnwrapped}
-              reducedMotion={reducedMotion}
-              onToggleLights={onToggleLights}
-              onOpenDoor={onOpenDoor}
-              onReturnInside={onReturnInside}
-              onUnwrapGift={onUnwrapGift}
-            />
-          )}
+            {(stage === 'dark-room' ||
+              stage === 'empty-room' ||
+              stage === 'hallway' ||
+              stage === 'gift') && (
+              <StoryScenes
+                stage={stage}
+                lightsOn={lightsOn}
+                doorOpen={doorOpen}
+                giftUnwrapped={giftUnwrapped}
+                reducedMotion={reducedMotion}
+                onToggleLights={onToggleLights}
+                onOpenDoor={onOpenDoor}
+                onReturnInside={onReturnInside}
+                onUnwrapGift={onUnwrapGift}
+              />
+            )}
 
-          {(stage === 'celebration' || stage === 'finale') && (
-            <CelebrationScene
-              flamesLit={flamesLit}
-              burstSignal={burstSignal}
-              reducedMotion={reducedMotion}
-              showCrown={stage === 'celebration' || stage === 'finale'}
-              onBlowTap={onBlowTap}
-            />
-          )}
+            {(stage === 'celebration' || stage === 'finale') && (
+              <CelebrationScene
+                flamesLit={flamesLit}
+                burstSignal={burstSignal}
+                reducedMotion={reducedMotion}
+                showCrown={stage === 'celebration' || stage === 'finale'}
+                onBlowTap={onBlowTap}
+              />
+            )}
 
-          {stage === 'letter' && (
-            <LetterFrame3D photoUrl={photoUrl} reducedMotion={reducedMotion} />
-          )}
-        </Suspense>
+            {stage === 'letter' && (
+              <LetterFrame3D photoUrl={photoUrl} reducedMotion={reducedMotion} />
+            )}
+          </Suspense>
+        </ParallaxGroup>
 
-        <OrbitControls
-          makeDefault
-          enablePan={false}
-          enableZoom={false}
-          enableDamping
-          dampingFactor={0.06}
-          minPolarAngle={Math.PI * 0.22}
-          maxPolarAngle={Math.PI * 0.62}
-        />
-
-        {quality === 'high' && !reducedMotion && (
-          <EffectComposer multisampling={0}>
+        {runtimeQuality === 'high' && !reducedMotion && (
+          <EffectComposer multisampling={4}>
             <Bloom
-              luminanceThreshold={0.82}
-              intensity={0.42}
+              luminanceThreshold={0.88}
+              intensity={0.35}
               mipmapBlur
             />
           </EffectComposer>
