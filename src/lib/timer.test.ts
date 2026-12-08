@@ -4,6 +4,7 @@ import {
   evaluateCountdown,
   formatOrdinal,
   getZonedMidnightUtcMs,
+  parseBirthdayDate,
   parseIsoDate,
 } from './timer';
 
@@ -159,5 +160,52 @@ describe('evaluateCountdown', () => {
     expect(res.days).toBe(1);
     expect(res.hours).toBe(1);
     expect(res.sleepsToGo).toBe(1);
+  });
+
+  it('parses DD-MM-YYYY and recurring MM-DD dates', () => {
+    expect(parseBirthdayDate('12-12-2026')).toEqual({
+      year: 2026,
+      month: 12,
+      day: 12,
+    });
+    expect(parseBirthdayDate('31-02-2026')).toBeNull();
+
+    const nowDec8 = Date.UTC(2026, 11, 8, 12, 0, 0);
+    expect(parseBirthdayDate('12-15', { nowMs: nowDec8, timeZone: 'UTC' })).toEqual({
+      year: 2026,
+      month: 12,
+      day: 15,
+      isRecurring: true,
+    });
+    expect(parseBirthdayDate('12-03', { nowMs: nowDec8, timeZone: 'UTC' })).toEqual({
+      year: 2027,
+      month: 12,
+      day: 3,
+      isRecurring: true,
+    });
+  });
+
+  it('flags recurring MM-DD dates passed within 14 days as belated', () => {
+    const nowDec8 = Date.UTC(2026, 11, 8, 12, 0, 0);
+    const belated = evaluateCountdown({
+      birthdayDate: '12-03',
+      birthYear: 1996,
+      timeZone: 'UTC',
+      nowMs: nowDec8,
+    });
+    expect(belated.mode).toBe('countdown');
+    expect(belated.isRecurring).toBe(true);
+    expect(belated.isBelated).toBe(true);
+    expect(belated.belatedFromDate).toBe('December 3, 2026');
+
+    const older = evaluateCountdown({
+      birthdayDate: '11-01',
+      birthYear: 1996,
+      timeZone: 'UTC',
+      nowMs: nowDec8,
+    });
+    expect(older.isRecurring).toBe(true);
+    expect(older.isBelated).toBe(false);
+    expect(older.belatedFromDate).toBeNull();
   });
 });
