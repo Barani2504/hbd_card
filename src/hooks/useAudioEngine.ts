@@ -1,0 +1,283 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export type SfxName = 'switch' | 'door' | 'spooky' | 'gift' | 'blow' | 'confetti' | 'chime';
+export type AmbientMood = 'none' | 'calm' | 'spooky' | 'party';
+
+const MUTE_KEY = 'hbd-muted';
+
+// Gentle Happy Birthday melody in F major (Hz, duration beats)
+const HBD_NOTES: Array<[number, number]> = [
+  [261.63, 0.45],
+  [261.63, 0.25],
+  [293.66, 0.7],
+  [261.63, 0.7],
+  [349.23, 0.7],
+  [329.63, 1.2],
+  [261.63, 0.45],
+  [261.63, 0.25],
+  [293.66, 0.7],
+  [261.63, 0.7],
+  [392.0, 0.7],
+  [349.23, 1.2],
+  [261.63, 0.45],
+  [261.63, 0.25],
+  [523.25, 0.7],
+  [440.0, 0.7],
+  [349.23, 0.7],
+  [329.63, 0.7],
+  [293.66, 1.1],
+  [466.16, 0.45],
+  [466.16, 0.25],
+  [440.0, 0.7],
+  [349.23, 0.7],
+  [392.0, 0.7],
+  [349.23, 1.4],
+];
+
+const CALM_CHORDS = [261.63, 329.63, 392.0, 493.88, 523.25];
+const SPOOKY_NOTES = [220.0, 233.08, 261.63, 311.13, 207.65];
+
+export function useAudioEngine() {
+  const ctxRef = useRef<AudioContext | null>(null);
+  const masterRef = useRef<GainNode | null>(null);
+  const loopTimerRef = useRef<number | null>(null);
+  const noteIdxRef = useRef(0);
+  const moodRef = useRef<AmbientMood>('none');
+
+  const [unlocked, setUnlocked] = useState(false);
+  const [muted, setMuted] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(MUTE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const ensureContext = useCallback(() => {
+    if (typeof window === 'undefined') return null;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+
+    if (!ctxRef.current) {
+      const ctx = new AudioCtx();
+      const master = ctx.createGain();
+      master.gain.value = muted ? 0 : 0.45;
+      master.connect(ctx.destination);
+      ctxRef.current = ctx;
+      masterRef.current = master;
+    }
+    return ctxRef.current;
+  }, [muted]);
+
+  useEffect(() => {
+    if (masterRef.current && ctxRef.current) {
+      masterRef.current.gain.setTargetAtTime(muted ? 0 : 0.45, ctxRef.current.currentTime, 0.05);
+    }
+    try {
+      localStorage.setItem(MUTE_KEY, String(muted));
+    } catch {
+      // ignore
+    }
+  }, [muted]);
+
+  const unlock = useCallback(
+    async (startMuted = false) => {
+      if (startMuted) {
+        setMuted(true);
+        setUnlocked(true);
+        return;
+      }
+      const ctx = ensureContext();
+      if (ctx && ctx.state === 'suspended') {
+        try {
+          await ctx.resume();
+        } catch {
+          // ignore autoplay error
+        }
+      }
+      setUnlocked(true);
+    },
+    [ensureContext]
+  );
+
+  const toggleMute = useCallback(() => {
+    setMuted((m) => !m);
+    const ctx = ensureContext();
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+  }, [ensureContext]);
+
+  const playTone = useCallback(
+    (
+      freq: number,
+      duration: number,
+      type: OscillatorType = 'sine',
+      gainLevel = 0.2,
+      delay = 0
+    ) => {
+      const ctx = ctxRef.current;
+      const master = masterRef.current;
+      if (!ctx || !master || muted || ctx.state !== 'running') return;
+
+      const t0 = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(gainLevel, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.03);
+    },
+    [muted]
+  );
+
+  const playSfx = useCallback(
+    (name: SfxName) => {
+      const ctx = ctxRef.current;
+      const master = masterRef.current;
+      if (!ctx || !master || muted || ctx.state !== 'running') return;
+
+      switch (name) {
+        case 'switch': {
+          playTone(920, 0.06, 'triangle', 0.25, 0);
+          playTone(1380, 0.09, 'sine', 0.2, 0.04);
+          break;
+        }
+        case 'door': {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          const t0 = ctx.currentTime;
+          osc.frequency.setValueAtTime(140, t0);
+          osc.frequency.exponentialRampToValueAtTime(92, t0 + 0.35);
+          gain.gain.setValueAtTime(0.12, t0);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.38);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(t0);
+          osc.stop(t0 + 0.4);
+          break;
+        }
+        case 'spooky': {
+          playTone(311.13, 0.55, 'sine', 0.14, 0);
+          playTone(233.08, 0.65, 'triangle', 0.12, 0.15);
+          break;
+        }
+        case 'gift': {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) =>
+            playTone(f, 0.28, 'triangle', 0.2, idx * 0.07)
+          );
+          break;
+        }
+        case 'blow': {
+          // Soft filtered white noise whoosh
+          const len = Math.floor(ctx.sampleRate * 0.45);
+          const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 500;
+          const gain = ctx.createGain();
+          const t0 = ctx.currentTime;
+          gain.gain.setValueAtTime(0.28, t0);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(master);
+          src.start(t0);
+          break;
+        }
+        case 'confetti': {
+          [587.33, 739.99, 880, 1174.66].forEach((f, idx) =>
+            playTone(f, 0.35, 'sine', 0.18, idx * 0.05)
+          );
+          break;
+        }
+        case 'chime': {
+          playTone(783.99, 0.3, 'sine', 0.16, 0);
+          playTone(1046.5, 0.4, 'sine', 0.15, 0.09);
+          break;
+        }
+      }
+    },
+    [muted, playTone]
+  );
+
+  const stopAmbient = useCallback(() => {
+    if (loopTimerRef.current !== null) {
+      window.clearTimeout(loopTimerRef.current);
+      loopTimerRef.current = null;
+    }
+  }, []);
+
+  const setAmbientMood = useCallback(
+    (mood: AmbientMood) => {
+      if (moodRef.current === mood && loopTimerRef.current !== null) return;
+      moodRef.current = mood;
+      noteIdxRef.current = 0;
+      stopAmbient();
+      if (mood === 'none') return;
+
+      const step = () => {
+        if (moodRef.current === 'none') return;
+        let waitMs = 950;
+
+        if (!document.hidden && !muted && ctxRef.current?.state === 'running') {
+          if (moodRef.current === 'party') {
+            const [freq, beats] = HBD_NOTES[noteIdxRef.current % HBD_NOTES.length];
+            playTone(freq, beats * 0.85, 'triangle', 0.11, 0);
+            playTone(freq * 0.5, beats * 0.9, 'sine', 0.06, 0);
+            noteIdxRef.current += 1;
+            waitMs = Math.round(beats * 560);
+          } else if (moodRef.current === 'spooky') {
+            const freq = SPOOKY_NOTES[noteIdxRef.current % SPOOKY_NOTES.length];
+            playTone(freq, 1.3, 'sine', 0.07, 0);
+            noteIdxRef.current += 1;
+            waitMs = 1400;
+          } else {
+            const freq = CALM_CHORDS[noteIdxRef.current % CALM_CHORDS.length];
+            playTone(freq, 1.4, 'sine', 0.06, 0);
+            noteIdxRef.current += 1;
+            waitMs = 1350;
+          }
+        }
+
+        loopTimerRef.current = window.setTimeout(step, waitMs);
+      };
+
+      loopTimerRef.current = window.setTimeout(step, 350);
+    },
+    [muted, playTone, stopAmbient]
+  );
+
+  useEffect(() => {
+    return () => {
+      stopAmbient();
+      if (ctxRef.current && ctxRef.current.state !== 'closed') {
+        void ctxRef.current.close();
+      }
+    };
+  }, [stopAmbient]);
+
+  return {
+    unlocked,
+    muted,
+    unlock,
+    toggleMute,
+    playSfx,
+    setAmbientMood,
+  };
+}

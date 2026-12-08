@@ -1,0 +1,97 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { pad2, type CountdownEvaluation } from '../lib/timer';
+
+function AnimatedDigit({ value, label, reducedMotion }: { value: string; label: string; reducedMotion: boolean }) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--line)] bg-white/10 px-2 py-3 sm:px-3 sm:py-4">
+      <div className="relative h-10 overflow-hidden sm:h-12">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={value}
+            initial={reducedMotion ? false : { y: 16, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={reducedMotion ? undefined : { y: -16, opacity: 0 }}
+            transition={{ duration: 0.28, ease: 'easeOut' }}
+            className="tabular-nums block text-2xl font-extrabold leading-10 sm:text-4xl sm:leading-12 gradient-text"
+          >
+            {value}
+          </motion.span>
+        </AnimatePresence>
+      </div>
+      <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)] sm:text-xs">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+export function CountdownHUD({
+  countdown,
+  compact = false,
+  reducedMotion = false,
+}: {
+  countdown: CountdownEvaluation;
+  compact?: boolean;
+  reducedMotion?: boolean;
+}) {
+  // Empty birthdayDate -> completely hide timer; show tiny dev-only note
+  if (!countdown.hasDate || !countdown.isValidDate) {
+    if (import.meta.env.DEV) {
+      return (
+        <p className="glass-pill mx-auto inline-block px-3.5 py-1.5 text-xs text-[var(--muted)]">
+          Set <code>birthdayDate</code> to enable the countdown.
+        </p>
+      );
+    }
+    return null;
+  }
+
+  // When birthdayDate is today or past (and not early peek), celebration HUD handles display
+  if (countdown.mode === 'celebration' && !countdown.isEarlyPeek) {
+    return null;
+  }
+
+  if (compact) {
+    return (
+      <div
+        className="glass-pill inline-flex flex-wrap items-center gap-2 px-4 py-2 text-xs font-semibold"
+        role="timer"
+        aria-live="off"
+        aria-label={`Countdown: ${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes, ${countdown.seconds} seconds`}
+      >
+        <span className="text-[var(--muted)]">Party in</span>
+        <span className="tabular-nums gradient-text font-extrabold">
+          {pad2(countdown.days)}d : {pad2(countdown.hours)}h : {pad2(countdown.minutes)}m :{' '}
+          {pad2(countdown.seconds)}s
+        </span>
+      </div>
+    );
+  }
+
+  const sleepText =
+    countdown.sleepsToGo === 1
+      ? 'Just 1 more sleep…'
+      : `${countdown.sleepsToGo} more sleeps to go`;
+
+  return (
+    <div className="w-full max-w-lg mx-auto">
+      <div
+        className="glass-panel p-4 sm:p-5"
+        role="timer"
+        aria-live="off"
+        aria-label={`Countdown to birthday: ${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes, ${countdown.seconds} seconds`}
+      >
+        <div className="grid grid-cols-4 gap-2 sm:gap-3">
+          <AnimatedDigit value={pad2(countdown.days)} label="Days" reducedMotion={reducedMotion} />
+          <AnimatedDigit value={pad2(countdown.hours)} label="Hours" reducedMotion={reducedMotion} />
+          <AnimatedDigit value={pad2(countdown.minutes)} label="Mins" reducedMotion={reducedMotion} />
+          <AnimatedDigit value={pad2(countdown.seconds)} label="Secs" reducedMotion={reducedMotion} />
+        </div>
+        <p className="mt-3 text-center text-xs font-medium text-[var(--muted)] sm:text-sm" aria-live="polite">
+          {sleepText}
+          {countdown.formattedDate ? ` · ${countdown.formattedDate}` : ''}
+        </p>
+      </div>
+    </div>
+  );
+}
