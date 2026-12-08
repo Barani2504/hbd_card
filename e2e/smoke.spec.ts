@@ -48,6 +48,39 @@ test.describe('Happy Birthday Card smoke test', () => {
     await expect(page.getByRole('button', { name: /Make a Wish/i })).toBeVisible();
   });
 
+  test('supports muted start, unmuting later, and copies canonical share URL without temporary params', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/?date=2099-12-12&name=Jordan&preview=1#party');
+
+    const mutedBtn = page.getByRole('button', { name: /Continue Muted/i });
+    await expect(mutedBtn).toBeVisible({ timeout: 15000 });
+    await mutedBtn.click();
+
+    // Should be muted initially, then toggleable to unmuted
+    const muteToggle = page.getByRole('button', { name: /Unmute audio/i });
+    await expect(muteToggle).toBeVisible();
+    await muteToggle.click();
+    await expect(page.getByRole('button', { name: /Mute audio/i })).toBeVisible();
+
+    // Jump to Finale via Stepper and Share canonical URL
+    await page.getByRole('button', { name: /Jump to Make a Wish Finale/i }).click();
+    await page.evaluate(() => {
+      // Ensure clipboard fallback is exercised even if navigator.share is defined in some environments
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    });
+    await page.getByRole('button', { name: /^Share$/i }).click();
+    await expect(page.getByText(/Link copied to clipboard/i)).toBeVisible();
+
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).not.toContain('preview=');
+    expect(copied).not.toContain('date=');
+    expect(copied).not.toContain('name=');
+    expect(copied).not.toContain('#party');
+  });
+
   test('shows countdown and Early peek when future date is set', async ({ page }) => {
     await page.goto('/?date=2099-12-12');
     await expect(page.getByRole('timer')).toBeVisible();
