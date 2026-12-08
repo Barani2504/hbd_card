@@ -57,8 +57,8 @@ export const CHAPTER_CONTENT: Record<ChapterContent['id'], ChapterContent> = {
     stepLabel: 'The Spooky Hallway',
     hotspotLabel: 'Return inside',
     linesBefore: [
-      'Whoa—a friendly ghost is floating in the hallway!',
-      'Things feel a little spooky out here. Let’s head back inside!',
+      'The door swings open to reveal the starlit room beyond!',
+      'Notice the mysterious glow in here — let’s head back inside!',
     ],
     actionLabelBefore: 'Go Back Inside',
   },

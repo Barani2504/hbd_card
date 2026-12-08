@@ -74,7 +74,7 @@ export function CelebrationScene({
     const pts: Array<[number, number, number]> = [];
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
-      pts.push([Math.cos(a) * 0.28, 1.32, Math.sin(a) * 0.28]);
+      pts.push([Math.cos(a) * 0.24, 0.62, Math.sin(a) * 0.24]);
     }
     return pts;
   }, []);
@@ -250,21 +250,38 @@ export function CelebrationScene({
 
   return (
     <group position={[0, -0.85, 0]}>
+      {/* Enclosing room so all celebration models sit inside the room */}
+      <ModelWithFallback
+        url="/models/room-backdrop.glb"
+        targetSize={11.5}
+        position={[0, -0.18, -1.65]}
+        fallback={
+          <mesh position={[0, 1.8, -3.5]}>
+            <boxGeometry args={[9.5, 4.8, 0.25]} />
+            <meshStandardMaterial color="#2a1d4d" roughness={0.85} />
+          </mesh>
+        }
+      />
+
+      {/* Warm interior room lighting */}
+      <pointLight position={[0, 3.1, 1.8]} color="#fff1dc" intensity={10} distance={18} />
+      <pointLight position={[-2.4, 2.2, 0.4]} color="#ffb8e1" intensity={5} distance={14} />
+
       <pointLight
         ref={flameLightRef}
-        position={[0, 2.2, 0.5]}
+        position={[0, 1.8, 0.5]}
         color="#ffbe55"
         intensity={flamesLit ? 4.5 : 0}
         distance={10}
       />
 
-      <group position={[0, -0.35, -2.5]}>
-        <ProceduralBalloonArch scale={1.08} />
+      <group position={[0, 0.14, -1.25]}>
+        <ProceduralBalloonArch scale={0.86} />
       </group>
 
       {/* Mic-responsive glow halo ring around the cake */}
-      <mesh ref={haloRingRef} position={[0, -0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.42, 1.68, 48]} />
+      <mesh ref={haloRingRef} position={[0, -0.02, 0.32]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.36, 1.6, 48]} />
         <meshBasicMaterial
           color="#55d8ff"
           transparent
@@ -277,25 +294,29 @@ export function CelebrationScene({
 
       <HotspotAffordance
         label="Tap cake"
-        ringPosition={[0, -0.1, 0]}
+        ringPosition={[0, 0.02, 0.32]}
         active={flamesLit}
         reducedMotion={reducedMotion}
         onTrigger={onBlowTap}
       >
-        <group ref={cakeGroupRef} position={[0, -0.15, 0]}>
-          <ProceduralCake scale={1.02} />
+        <group ref={cakeGroupRef} position={[0, -0.02, 0.32]}>
+          <ModelWithFallback
+            url="/models/celebration-cake.glb"
+            targetSize={2.45}
+            fallback={<ProceduralCake scale={1.02} />}
+          />
 
           {candlePositions.map((pos, idx) => (
             <group key={idx} position={pos}>
-              <mesh position={[0, 0.16, 0]}>
-                <cylinderGeometry args={[0.038, 0.038, 0.34, 12]} />
+              <mesh position={[0, 0.14, 0]}>
+                <cylinderGeometry args={[0.034, 0.034, 0.3, 12]} />
                 <meshStandardMaterial color={candleColors[idx]} roughness={0.35} />
               </mesh>
               <sprite
                 ref={(el) => {
                   flameRefs.current[idx] = el;
                 }}
-                position={[0, 0.44, 0]}
+                position={[0, 0.4, 0]}
               >
                 <spriteMaterial
                   map={flameTex}
@@ -315,21 +336,21 @@ export function CelebrationScene({
         <meshBasicMaterial color="#e6e0f8" transparent opacity={0.42} depthWrite={false} />
       </instancedMesh>
 
-      <Float speed={reducedMotion ? 0 : 1.5} floatIntensity={reducedMotion ? 0 : 0.45}>
+      <Float speed={reducedMotion ? 0 : 1.5} floatIntensity={reducedMotion ? 0 : 0.35}>
         <ModelWithFallback
           url="/models/air-balloons.glb"
-          targetSize={1.95}
-          position={[-2.35, 0.65, -0.3]}
+          targetSize={1.85}
+          position={[-2.15, 0.45, -0.15]}
           fallback={<ProceduralBalloons scale={1} />}
         />
       </Float>
 
       {showCrown && (
-        <Float speed={reducedMotion ? 0 : 1.8} floatIntensity={reducedMotion ? 0 : 0.35}>
+        <Float speed={reducedMotion ? 0 : 1.8} floatIntensity={reducedMotion ? 0 : 0.3}>
           <ModelWithFallback
             url="/models/crown.glb"
-            targetSize={1.0}
-            position={[2.05, 0.9, 0.2]}
+            targetSize={0.95}
+            position={[1.95, 0.72, 0.25]}
             rotation={[0.22, -0.45, 0.1]}
             fallback={<ProceduralCrown scale={0.9} />}
           />

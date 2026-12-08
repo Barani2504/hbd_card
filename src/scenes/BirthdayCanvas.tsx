@@ -24,12 +24,12 @@ preloadCriticalModels();
 const CAMERA_PRESETS: Record<StageId, { pos: [number, number, number]; target: [number, number, number] }> = {
   hero: { pos: [0, 1.7, 7.1], target: [0, 0.25, 0] },
   'dark-room': { pos: [0, 0.5, 4.6], target: [0, 0.35, 0] },
-  'empty-room': { pos: [0.15, 1.0, 5.8], target: [0, 0.25, 0] },
-  hallway: { pos: [-0.3, 0.9, 5.4], target: [0, 0.25, 0] },
+  'empty-room': { pos: [2.4, 1.35, 3.2], target: [-2.4, 0.45, -0.35] },
+  hallway: { pos: [2.8, 1.45, 3.6], target: [-0.4, 0.45, -0.6] },
   gift: { pos: [0, 1.3, 4.7], target: [0, 0.15, 0] },
-  celebration: { pos: [0, 1.7, 6.7], target: [0, 0.3, 0] },
+  celebration: { pos: [0, 1.35, 5.1], target: [0, 0.15, -0.3] },
   letter: { pos: [0, 1.0, 6.0], target: [0, 0.2, 0] },
-  finale: { pos: [0, 1.7, 6.9], target: [0, 0.3, 0] },
+  finale: { pos: [0, 1.4, 5.3], target: [0, 0.15, -0.3] },
 };
 
 function ProgressBridge() {

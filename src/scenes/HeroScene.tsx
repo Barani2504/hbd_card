@@ -59,7 +59,11 @@ export function HeroScene({
   return (
     <group position={[0, -0.95, 0]}>
       <group ref={cakeGroupRef} position={[0, -0.1, 0]}>
-        <ProceduralCake scale={0.98} />
+        <ModelWithFallback
+          url="/models/celebration-cake.glb"
+          targetSize={2.4}
+          fallback={<ProceduralCake scale={0.98} />}
+        />
       </group>
 
       <group ref={giftGroupRef}>

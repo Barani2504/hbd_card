@@ -19,6 +19,18 @@ export interface ModelAssetEntry {
  */
 export const ASSET_MANIFEST: ModelAssetEntry[] = [
   {
+    id: 'celebration-cake',
+    url: '/models/celebration-cake.glb',
+    title: 'Hearts Unveiled: Valentine Cake Surprise',
+    author: 'arloopa',
+    sourceUrl: 'https://sketchfab.com/3d-models/hearts-unveiled-valentine-cake-surprise-0f6e937680cc447d91c14002b95b2c01',
+    license: 'CC-BY-4.0',
+    modified: 'compressed/simplified',
+    kind: 'glb',
+    critical: true,
+    preloadForStages: ['hero', 'celebration', 'finale'],
+  },
+  {
     id: 'gift-box',
     url: '/models/gift-box.glb',
     title: 'Gift',
@@ -62,18 +74,19 @@ export const ASSET_MANIFEST: ModelAssetEntry[] = [
     license: 'CC-BY-4.0',
     modified: 'compressed/simplified',
     kind: 'glb',
-    preloadForStages: ['dark-room', 'empty-room'],
+    critical: true,
+    preloadForStages: ['dark-room', 'empty-room', 'hallway', 'celebration', 'finale'],
   },
   {
     id: 'wooden-door',
     url: '/models/wooden-door.glb',
-    title: 'Simple Wooden Door',
-    author: 'kusuma844',
-    sourceUrl: 'https://sketchfab.com/3d-models/simple-wooden-door-19e6a54d3d14466a9099d58c71619d5a',
+    title: 'Simple Wood Door',
+    author: 'AleixoAlonso',
+    sourceUrl: 'https://sketchfab.com/3d-models/simple-wood-door-29cf049c163b4c52b84ed7d3ce967a6a',
     license: 'CC-BY-4.0',
     modified: 'compressed/simplified',
     kind: 'glb',
-    preloadForStages: ['dark-room', 'empty-room', 'hallway'],
+    preloadForStages: ['dark-room', 'empty-room'],
   },
   {
     id: 'ghost',
