@@ -60,17 +60,10 @@ export function CountdownHUD({
   });
 
   if (!countdown.hasDate || !countdown.isValidDate) {
-    if (import.meta.env.DEV) {
-      return (
-        <p className="glass-pill mx-auto inline-block px-3.5 py-1.5 text-xs text-[var(--muted)]">
-          Set <code>birthdayDate</code> to enable the countdown.
-        </p>
-      );
-    }
     return null;
   }
 
-  if (countdown.mode === 'celebration' && !countdown.isEarlyPeek) {
+  if (countdown.mode === 'celebration') {
     return null;
   }
 

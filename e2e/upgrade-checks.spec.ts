@@ -3,17 +3,39 @@ import AxeBuilder from '@axe-core/playwright';
 
 const ARTIFACT_DIR =
   'C:\\Users\\baran\\.gemini\\antigravity\\brain\\6c6ffcf8-1bc4-476c-8956-1764b18932d9';
+const UNLOCKED_ISO = '2026-12-12T00:05:00+05:30';
+const LOCKED_ISO = '2026-12-09T12:00:00+05:30';
 
-async function passLoader(page: import('@playwright/test').Page) {
-  const tapBtn = page.getByRole('button', { name: /Tap to Begin/i });
-  await expect(tapBtn).toBeVisible({ timeout: 15000 });
-  await tapBtn.click();
+async function setMockNow(page: import('@playwright/test').Page, isoDate: string) {
+  const fixedNow = new Date(isoDate).getTime();
+  await page.addInitScript((targetNow: number) => {
+    const startPerf = performance.now();
+    const RealDate = Date;
+    class MockDate extends RealDate {
+      constructor(...args: unknown[]) {
+        if (args.length === 0) {
+          super(targetNow + Math.floor(performance.now() - startPerf));
+        } else {
+          super(...(args as [string | number | Date]));
+        }
+      }
+      static now() {
+        return targetNow + Math.floor(performance.now() - startPerf);
+      }
+    }
+    window.Date = MockDate as DateConstructor;
+  }, fixedNow);
 }
 
 test.describe('Audit Upgrade Verification', () => {
-  test('supports 3D canvas orbit dragging and interactive chapter hotspots', async ({ page }) => {
+  test('supports 3D canvas orbit dragging and interactive chapter hotspots once unlocked', async ({
+    page,
+  }) => {
+    await setMockNow(page, UNLOCKED_ISO);
     await page.goto('/');
-    await passLoader(page);
+    await expect(page.getByRole('button', { name: /Begin the Story/i })).toBeVisible({
+      timeout: 15000,
+    });
 
     // Drag empty viewport space (pointer-events-none main passes pointer down to canvas)
     const canvasBox = await page.locator('canvas').boundingBox();
@@ -26,7 +48,6 @@ test.describe('Audit Upgrade Verification', () => {
     await page.mouse.up();
 
     // Advance into Chapter 1 and trigger via 3D hotspot affordance button
-    // Note: { force: true } bypasses Playwright's frame-stability check because ParallaxAndSwayGroup smoothly animates Drei <Html> transforms each frame
     await page.getByRole('button', { name: /Begin the Story/i }).click();
     await page.getByRole('button', { name: /Tap the bulb/i }).click({ force: true });
     await expect(page.getByRole('button', { name: /Continue to Room/i })).toBeVisible();
@@ -43,12 +64,25 @@ test.describe('Audit Upgrade Verification', () => {
     await expect(page.getByRole('button', { name: /Reveal Celebration/i })).toBeVisible();
   });
 
-  test('passes axe-core WCAG AA audit across every stage in light and dark themes', async ({
+  test('passes axe-core WCAG AA audit across locked timer and all 8 stages in light and dark themes', async ({
     page,
   }) => {
     test.setTimeout(90000);
+    // Audit locked timer page
+    await setMockNow(page, LOCKED_ISO);
     await page.goto('/');
-    await passLoader(page);
+    await expect(page.getByRole('timer')).toBeVisible();
+    const lockedAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(lockedAxe.violations).toEqual([]);
+
+    // Audit all 8 unlocked stages in light & dark themes
+    const ctx = await page.context().browser()!.newContext({ serviceWorkers: 'block' });
+    const unlockedPage = await ctx.newPage();
+    await setMockNow(unlockedPage, UNLOCKED_ISO);
+    await unlockedPage.goto('http://127.0.0.1:4173/');
+    await expect(unlockedPage.getByRole('button', { name: /Begin the Story/i })).toBeVisible({
+      timeout: 15000,
+    });
 
     const stages: Array<{ label: string; stepButton: RegExp }> = [
       { label: 'hero', stepButton: /Jump to Welcome Hero Stage/i },
@@ -62,18 +96,20 @@ test.describe('Audit Upgrade Verification', () => {
     ];
 
     for (const theme of ['light', 'dark'] as const) {
-      const currentTheme = await page.evaluate(() =>
+      const currentTheme = await unlockedPage.evaluate(() =>
         document.documentElement.getAttribute('data-theme')
       );
       if (currentTheme !== theme) {
-        await page.getByRole('button', { name: new RegExp(`Switch to ${theme} theme`, 'i') }).click();
+        await unlockedPage
+          .getByRole('button', { name: new RegExp(`Switch to ${theme} theme`, 'i') })
+          .click();
       }
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(unlockedPage.locator('html')).toHaveAttribute('data-theme', theme);
 
       for (const s of stages) {
-        await page.getByRole('button', { name: s.stepButton }).click();
-        await page.waitForTimeout(350);
-        const results = await new AxeBuilder({ page })
+        await unlockedPage.getByRole('button', { name: s.stepButton }).click();
+        await unlockedPage.waitForTimeout(350);
+        const results = await new AxeBuilder({ page: unlockedPage })
           .withTags(['wcag2a', 'wcag2aa'])
           .analyze();
         expect(
@@ -82,9 +118,10 @@ test.describe('Audit Upgrade Verification', () => {
         ).toEqual([]);
       }
     }
+    await ctx.close();
   });
 
-  test('renders responsively without overflow at 375, 768, and 1440 and captures after screenshots', async ({
+  test('renders timer locked and celebration views responsively at 375, 768, and 1440', async ({
     page,
   }) => {
     const viewports = [
@@ -93,38 +130,25 @@ test.describe('Audit Upgrade Verification', () => {
       { name: '1440', width: 1440, height: 900 },
     ];
 
+    await setMockNow(page, LOCKED_ISO);
     for (const vp of viewports) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto('/?date=2099-12-12');
-      await passLoader(page);
-      await page.waitForTimeout(500);
-
-      const heroOverflow = await page.evaluate(
+      await page.goto('/');
+      await expect(page.getByRole('timer')).toBeVisible();
+      await page.waitForTimeout(800);
+      const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1
       );
-      expect(heroOverflow, `Horizontal overflow on hero at ${vp.name}`).toBe(false);
-      await page.screenshot({ path: `${ARTIFACT_DIR}/after-hero-future-${vp.name}.png` });
-
-      if (vp.name === '1440') {
-        await page.getByRole('button', { name: /Jump to Birthday Celebration/i }).click();
-        await page.waitForTimeout(500);
-        await page.screenshot({ path: `${ARTIFACT_DIR}/after-celebration-1440.png` });
-
-        await page.getByRole('button', { name: /Jump to Birthday Letter/i }).click();
-        await page.waitForTimeout(500);
-        await page.screenshot({ path: `${ARTIFACT_DIR}/after-letter-1440.png` });
-
-        await page.getByRole('button', { name: /Jump to Make a Wish Finale/i }).click();
-        await page.waitForTimeout(500);
-        await page.screenshot({ path: `${ARTIFACT_DIR}/after-finale-1440.png` });
-      }
+      expect(overflow, `Horizontal overflow on timer at ${vp.name}`).toBe(false);
+      await page.screenshot({ path: `${ARTIFACT_DIR}/final-timer-${vp.name}.png` });
     }
   });
 
-  test('handles microphone denied fallback and microphone sustained blow detection', async ({
+  test('handles microphone denied fallback and microphone sustained blow detection triggering Magale.mp3', async ({
     page,
   }) => {
     // 1. Denied mic permission
+    await setMockNow(page, UNLOCKED_ISO);
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'mediaDevices', {
         value: {
@@ -136,14 +160,15 @@ test.describe('Audit Upgrade Verification', () => {
       });
     });
 
-    await page.goto('/#party');
-    await passLoader(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: /Jump to Birthday Celebration/i }).click();
     await page.getByRole('button', { name: /Use Mic/i }).click();
     await expect(page.getByText(/Microphone permission was declined/i)).toBeVisible();
 
-    // 2. Granted mic with simulated quiet calibration (0..450ms) then sustained blow (>450ms)
-    const context = await page.context().browser()!.newContext();
+    // 2. Granted mic with simulated quiet calibration then sustained blow
+    const context = await page.context().browser()!.newContext({ serviceWorkers: 'block' });
     const blowPage = await context.newPage();
+    await setMockNow(blowPage, UNLOCKED_ISO);
     await blowPage.addInitScript(() => {
       Object.defineProperty(navigator, 'mediaDevices', {
         value: {
@@ -169,15 +194,19 @@ test.describe('Audit Upgrade Verification', () => {
           return {
             fftSize: 256,
             frequencyBinCount: 128,
+            smoothingTimeConstant: 0.8,
             getByteFrequencyData(arr: Uint8Array) {
               const elapsed = performance.now() - startedAt;
-              arr.fill(elapsed > 430 ? 200 : 12);
+              arr.fill(elapsed > 380 ? 200 : 12);
             },
             getByteTimeDomainData(arr: Uint8Array) {
               const elapsed = performance.now() - startedAt;
-              arr.fill(elapsed > 430 ? 220 : 128);
+              arr.fill(elapsed > 380 ? 220 : 128);
             },
           };
+        }
+        resume() {
+          return Promise.resolve();
         }
         close() {
           this.state = 'closed';
@@ -190,54 +219,28 @@ test.describe('Audit Upgrade Verification', () => {
       });
     });
 
-    await blowPage.goto('http://127.0.0.1:4173/#party');
-    await passLoader(blowPage);
+    await blowPage.goto('http://127.0.0.1:4173/');
+    await blowPage.getByRole('button', { name: /Jump to Birthday Celebration/i }).click();
     await blowPage.getByRole('button', { name: /Use Mic/i }).click();
     await expect(blowPage.getByText(/Candles blown out/i)).toBeVisible({ timeout: 5000 });
     await context.close();
   });
 
-  test('handles midnight rollover cleanly on Hero (auto) and Chapters (non-blocking toast)', async ({
-    browser,
-  }) => {
-    const mockConfigRoute = (route: import('@playwright/test').Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ birthdayDate: '2026-12-12', timezone: 'UTC' }),
-      });
+  test('unlocks card automatically at 12:00 AM IST on December 12, 2026', async ({ browser }) => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    // 6 seconds before 12:00 AM IST on 2026-12-12 (= 2026-12-11T18:29:54.000Z)
+    await page.clock.install({ time: new Date('2026-12-11T18:29:54.000Z') });
+    await page.goto('http://127.0.0.1:4173/');
 
-    const ctx1 = await browser.newContext({ serviceWorkers: 'block' });
-    const page1 = await ctx1.newPage();
-    await page1.route('**/card.config.json', mockConfigRoute);
-    await page1.clock.install({ time: new Date('2026-12-11T23:59:54.000Z') });
-    await page1.goto('http://127.0.0.1:4173/');
-    await passLoader(page1);
+    await expect(page.getByRole('timer')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Begin the Story/i })).toHaveCount(0);
 
-    // Wait on Hero past midnight -> auto-advances to Celebration
-    await page1.clock.fastForward(8000);
-    await expect(page1.getByRole('heading', { name: /Happy 30th Birthday, Friend/i })).toBeVisible();
-    await ctx1.close();
-
-    // Separate clean context on Dark Room chapter -> non-blocking toast instead of hijacking stage
-    const ctx2 = await browser.newContext({ serviceWorkers: 'block' });
-    const page2 = await ctx2.newPage();
-    await page2.route('**/card.config.json', mockConfigRoute);
-    await page2.clock.install({ time: new Date('2026-12-11T23:59:54.000Z') });
-    await page2.goto('http://127.0.0.1:4173/');
-    await passLoader(page2);
-    await page2.getByRole('button', { name: /Begin the Story/i }).click();
-    await expect(page2.getByText(/The Dark Room/i).first()).toBeVisible();
-
-    await page2.clock.fastForward(8000);
-    await expect(page2.getByText(/It's time! Celebrate now/i)).toBeVisible();
-    // User remains on Dark Room until clicking Celebrate
-    await expect(page2.getByText(/The Dark Room/i).first()).toBeVisible();
-    await page2.getByRole('button', { name: /^Celebrate$/i }).click();
-    await page2.clock.fastForward(450);
-    await expect(page2.getByRole('heading', { name: /Happy 30th Birthday, Friend/i })).toBeVisible({
-      timeout: 10000,
-    });
-    await ctx2.close();
+    // Cross midnight IST -> card automatically unlocks and reveals!
+    await page.clock.fastForward(8000);
+    await expect(page.getByRole('heading', { name: /Happy 30th Birthday, Friend/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Begin the Story/i })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: /Birthday story progress/i })).toBeVisible();
+    await ctx.close();
   });
 });

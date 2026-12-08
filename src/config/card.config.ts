@@ -5,9 +5,9 @@ export interface CardConfig {
   nickname: string;
   senderName: string;
   birthYear: number;
-  /** Supports YYYY-MM-DD, DD-MM-YYYY, or recurring MM-DD. Empty ("") = Explore Mode. */
+  /** Target birthday date (YYYY-MM-DD, DD-MM-YYYY, or MM-DD). Default: 2026-12-12 (12 AM IST). */
   birthdayDate: string;
-  /** IANA timezone identifier. Defaults to the viewer's local timezone. */
+  /** IANA timezone identifier. Default: Asia/Kolkata (IST). */
   timezone: string;
   message: string;
   scrollMessage: string;
@@ -25,14 +25,6 @@ Sometimes a single day isn't nearly enough to celebrate everything you bring int
 Tonight the room lights up for you. Every floating lantern, every note of music, and every candle on the cake is a small wish that the year ahead is generous, bright, and full of wonder.
 
 Here's to new chapters, unexpected joy, and everything waiting just beyond the door.`;
-
-function resolveLocalTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-}
 
 function parseTheme(raw: string | undefined): ThemeMode {
   if (raw === 'light' || raw === 'dark' || raw === 'auto') return raw;
@@ -69,10 +61,10 @@ export function getCanonicalShareUrl(href?: string): string {
 export const baseCardConfig: CardConfig = {
   name: import.meta.env.VITE_RECIPIENT_NAME?.trim() || 'Friend',
   nickname: import.meta.env.VITE_NICKNAME?.trim() || 'Buddy',
-  senderName: import.meta.env.VITE_SENDER_NAME?.trim() || 'Your Friends',
+  senderName: import.meta.env.VITE_SENDER_NAME?.trim() || 'Your Dear Friend, Bob',
   birthYear: parseBirthYear(import.meta.env.VITE_BIRTH_YEAR),
-  birthdayDate: import.meta.env.VITE_BIRTHDAY_DATE?.trim() || '',
-  timezone: import.meta.env.VITE_TIMEZONE?.trim() || resolveLocalTimezone(),
+  birthdayDate: import.meta.env.VITE_BIRTHDAY_DATE?.trim() || '2026-12-12',
+  timezone: import.meta.env.VITE_TIMEZONE?.trim() || 'Asia/Kolkata',
   message: import.meta.env.VITE_MESSAGE?.trim() || DEFAULT_MESSAGE,
   scrollMessage: import.meta.env.VITE_SCROLL_MESSAGE?.trim() || DEFAULT_SCROLL_MESSAGE,
   photoUrl: import.meta.env.VITE_PHOTO_URL?.trim() || '',
@@ -81,14 +73,8 @@ export const baseCardConfig: CardConfig = {
 
 export function mergeCardConfig(
   base: CardConfig,
-  runtimeJson?: Partial<CardConfig> | null,
-  search = '',
-  hash = ''
-): {
-  config: CardConfig;
-  queryPreview: boolean;
-  hashPreview: boolean;
-} {
+  runtimeJson?: Partial<CardConfig> | null
+): { config: CardConfig } {
   const r = runtimeJson ?? {};
   const merged: CardConfig = {
     name: typeof r.name === 'string' && r.name.trim() ? r.name.trim() : base.name,
@@ -112,36 +98,11 @@ export function mergeCardConfig(
     theme: parseTheme(typeof r.theme === 'string' ? r.theme.trim() : base.theme),
   };
 
-  const params = new URLSearchParams(search);
-  const dateParam = params.get('date');
-  const nameParam = params.get('name');
-  const previewParam = params.get('preview');
-
-  const birthdayDate =
-    dateParam === 'none'
-      ? ''
-      : dateParam !== null
-        ? dateParam.trim()
-        : merged.birthdayDate;
-
-  const name = nameParam?.trim() ? nameParam.trim() : merged.name;
-  const queryPreview = previewParam === '1' || previewParam === 'true';
-  const currentHash = hash || (typeof window !== 'undefined' ? window.location.hash : '');
-  const hashPreview = currentHash === '#party';
-
-  return {
-    config: {
-      ...merged,
-      name,
-      birthdayDate,
-    },
-    queryPreview,
-    hashPreview,
-  };
+  return { config: merged };
 }
 
-export function resolveRuntimeConfig(search = '', hash = '') {
-  return mergeCardConfig(baseCardConfig, null, search, hash);
+export function resolveRuntimeConfig() {
+  return mergeCardConfig(baseCardConfig, null);
 }
 
 export async function fetchRuntimeCardConfigJson(): Promise<Partial<CardConfig> | null> {

@@ -32,27 +32,19 @@ export function HeroScene({
   useFrame(({ clock }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     if (gatePassed) enterTimeRef.current += dt;
-    const elapsed = enterTimeRef.current;
 
     if (cakeGroupRef.current) {
-      if (!reducedMotion) cakeGroupRef.current.rotation.y = clock.elapsedTime * 0.22;
-      const target = gatePassed || reducedMotion ? 1 : 0.72;
-      easing.damp3(cakeGroupRef.current.scale, [target, target, target], 0.22, dt);
+      if (!reducedMotion) cakeGroupRef.current.rotation.y = clock.elapsedTime * 0.18;
+      easing.damp3(cakeGroupRef.current.scale, [1, 1, 1], 0.2, dt);
     }
     if (giftGroupRef.current) {
-      const ready = gatePassed && elapsed > 0.12;
-      const target = ready || reducedMotion ? 1 : 0.01;
-      easing.damp3(giftGroupRef.current.scale, [target, target, target], 0.24, dt);
+      easing.damp3(giftGroupRef.current.scale, [1, 1, 1], 0.2, dt);
     }
     if (balloonsARef.current) {
-      const ready = gatePassed && elapsed > 0.22;
-      const target = ready || reducedMotion ? 1 : 0.01;
-      easing.damp3(balloonsARef.current.scale, [target, target, target], 0.24, dt);
+      easing.damp3(balloonsARef.current.scale, [1, 1, 1], 0.2, dt);
     }
     if (balloonsBRef.current) {
-      const ready = gatePassed && elapsed > 0.32;
-      const target = ready || reducedMotion ? 1 : 0.01;
-      easing.damp3(balloonsBRef.current.scale, [target, target, target], 0.26, dt);
+      easing.damp3(balloonsBRef.current.scale, [1, 1, 1], 0.2, dt);
     }
   });
 

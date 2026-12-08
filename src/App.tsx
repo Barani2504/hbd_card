@@ -33,7 +33,6 @@ import { STAGE_LABELS } from './content/story';
 import type { StageId } from './scenes/sceneTypes';
 import { Stepper } from './ui/Stepper';
 import { Button } from './ui/Button';
-import { LoaderGate } from './overlays/LoaderGate';
 import { StoryOverlay } from './overlays/StoryOverlay';
 import { CelebrationOverlay } from './overlays/CelebrationOverlay';
 import { LetterOverlay } from './overlays/LetterOverlay';
@@ -60,18 +59,9 @@ class CanvasErrorBoundary extends Component<
 }
 
 export default function App() {
-  const initialResolved = useMemo(
-    () =>
-      resolveRuntimeConfig(
-        typeof window !== 'undefined' ? window.location.search : '',
-        typeof window !== 'undefined' ? window.location.hash : ''
-      ),
-    []
-  );
+  const initialResolved = useMemo(() => resolveRuntimeConfig(), []);
 
   const [config, setConfig] = useState<CardConfig>(initialResolved.config);
-  const queryPreview = initialResolved.queryPreview;
-  const [hashForce, setHashForce] = useState(initialResolved.hashPreview);
 
   const stage = useStoryStore((s) => s.stage);
   const completedChapters = useStoryStore((s) => s.completedChapters);
@@ -81,8 +71,6 @@ export default function App() {
   const flamesLit = useStoryStore((s) => s.flamesLit);
   const wishCount = useStoryStore((s) => s.wishCount);
   const gatePassed = useStoryStore((s) => s.gatePassed);
-  const loadProgress = useStoryStore((s) => s.loadProgress);
-  const assetsReady = useStoryStore((s) => s.assetsReady);
   const webglLost = useStoryStore((s) => s.webglLost);
   const flowerCrownOpen = useStoryStore((s) => s.flowerCrownOpen);
   const creditsOpen = useStoryStore((s) => s.creditsOpen);
@@ -93,32 +81,17 @@ export default function App() {
   const goToStage = useStoryStore((s) => s.goToStage);
   const nextStage = useStoryStore((s) => s.nextStage);
   const prevStage = useStoryStore((s) => s.prevStage);
-  const initStage = useStoryStore((s) => s.initStage);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const flamesLitRef = useRef(flamesLit);
   flamesLitRef.current = flamesLit;
-
-  // Set initial stage when ?preview=1 or #party is present
-  const initializedStageRef = useRef(false);
-  if (!initializedStageRef.current) {
-    initializedStageRef.current = true;
-    if (queryPreview || initialResolved.hashPreview) {
-      initStage('celebration');
-    }
-  }
 
   // Load runtime public/card.config.json override without requiring rebuild
   useEffect(() => {
     let cancelled = false;
     void fetchRuntimeCardConfigJson().then((runtimeJson) => {
       if (cancelled || !runtimeJson) return;
-      const merged = mergeCardConfig(
-        baseCardConfig,
-        runtimeJson,
-        window.location.search,
-        window.location.hash
-      );
+      const merged = mergeCardConfig(baseCardConfig, runtimeJson);
       setConfig(merged.config);
     });
     return () => {
@@ -126,30 +99,15 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    const onHash = () => {
-      const nextHashParty = window.location.hash === '#party';
-      setHashForce((prev) => {
-        if (prev && !nextHashParty && !queryPreview) {
-          goToStage('hero');
-        } else if (!prev && nextHashParty) {
-          goToStage('celebration');
-        }
-        return nextHashParty;
-      });
-    };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, [queryPreview, goToStage]);
-
-  const effectiveForceParty = queryPreview || hashForce;
-
   const countdown = useCoarseCardMode({
     birthdayDate: config.birthdayDate,
     birthYear: config.birthYear,
     timeZone: config.timezone,
-    forceParty: effectiveForceParty,
+    forceParty: false,
   });
+
+  const isTimerLocked = countdown.mode === 'countdown';
+  const activeStage: StageId = isTimerLocked ? 'hero' : stage;
 
   const { resolvedTheme, toggleTheme } = useTheme(config.theme);
   const reducedMotion = useReducedMotion();
@@ -205,7 +163,10 @@ export default function App() {
     flamesLitRef.current = false;
     dispatch({ type: 'BLOW_CANDLES' });
     audio.playSfx('blow');
-    window.setTimeout(() => fireConfetti(), 220);
+    window.setTimeout(() => {
+      fireConfetti();
+      audio.playSong();
+    }, 240);
   }, [dispatch, audio, fireConfetti]);
 
   const blowDetector = useBlowDetector(handleBlowOut, audio.setDucking);
@@ -229,33 +190,43 @@ export default function App() {
     return () => window.clearTimeout(maxWait);
   }, [webglSupported, webglLost, dispatch]);
 
+  // Unlock Web Audio silently on first user interaction without a blocking loader gate
   useEffect(() => {
-    if (!gatePassed) return;
-    if (stage === 'hallway') {
+    const onFirstGesture = () => {
+      void audio.unlock();
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { once: true, passive: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+    };
+  }, [audio]);
+
+  useEffect(() => {
+    if (!gatePassed || isTimerLocked) return;
+    if (activeStage === 'hallway') {
       audio.setAmbientMood('spooky');
       audio.playSfx('spooky');
-    } else if (stage === 'celebration' || stage === 'finale') {
+    } else if (activeStage === 'celebration' || activeStage === 'finale') {
       audio.setAmbientMood('party');
     } else {
       audio.setAmbientMood('calm');
     }
-  }, [gatePassed, stage, audio]);
+  }, [gatePassed, isTimerLocked, activeStage, audio]);
 
-  // Midnight rollover: auto-navigate only on Loader or Hero; otherwise show non-blocking toast
+  // Countdown completion: reveal unlocked card with confetti + chime when timer hits 00:00:00
   const [prevMode, setPrevMode] = useState(countdown.mode);
   useEffect(() => {
     if (prevMode === 'countdown' && countdown.mode === 'celebration') {
-      if (!gatePassed || stage === 'hero') {
-        goToStage('celebration');
-        dispatch({ type: 'RELIGHT_CANDLES' });
-        if (gatePassed) fireConfetti();
-      } else {
+      fireConfetti();
+      audio.playSfx('chime');
+      if (activeStage !== 'hero') {
         dispatch({ type: 'SET_MIDNIGHT_TOAST', open: true });
-        audio.playSfx('chime');
       }
     }
     setPrevMode(countdown.mode);
-  }, [countdown.mode, prevMode, gatePassed, stage, goToStage, dispatch, fireConfetti, audio]);
+  }, [countdown.mode, prevMode, activeStage, dispatch, fireConfetti, audio]);
 
   // Radial light-flash overlay pulse on stage transition
   const [showFlash, setShowFlash] = useState(false);
@@ -266,41 +237,32 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [flashSignal, reducedMotion]);
 
-  const handleBegin = useCallback(
-    async (startMuted: boolean) => {
-      await audio.unlock(startMuted);
-      dispatch({ type: 'PASS_GATE' });
-      triggerHaptic(12);
-      if (stage === 'celebration') {
-        fireConfetti();
-      }
-    },
-    [audio, dispatch, stage, fireConfetti]
-  );
-
   const handleSelectStage = useCallback(
     (next: StageId) => {
+      if (isTimerLocked) return;
       goToStage(next);
       triggerHaptic(10);
       if (next === 'celebration') fireConfetti();
     },
-    [goToStage, fireConfetti]
+    [isTimerLocked, goToStage, fireConfetti]
   );
 
   const handleNext = useCallback(() => {
+    if (isTimerLocked) return;
     nextStage();
     triggerHaptic(10);
-  }, [nextStage]);
+  }, [isTimerLocked, nextStage]);
 
   const handleBack = useCallback(() => {
+    if (isTimerLocked) return;
     prevStage();
     triggerHaptic(10);
-  }, [prevStage]);
+  }, [isTimerLocked, prevStage]);
 
-  // Keyboard navigation (disabled when any modal is open or inside scrollable/input areas)
+  // Keyboard navigation (disabled while timer locked, when any modal is open, or inside scrollable/input areas)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!gatePassed || flowerCrownOpen || creditsOpen) return;
+      if (isTimerLocked || flowerCrownOpen || creditsOpen) return;
       if (document.querySelector('[role="dialog"]')) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -316,17 +278,20 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gatePassed, flowerCrownOpen, creditsOpen, handleNext, handleBack]);
+  }, [isTimerLocked, flowerCrownOpen, creditsOpen, handleNext, handleBack]);
 
-  // Focus active stage heading on stage transition after gate is passed
+  // Focus active stage heading only on actual stage navigation (avoids focus outline on initial load)
+  const prevFocusStageRef = useRef<StageId>(activeStage);
   useEffect(() => {
-    if (!gatePassed || flowerCrownOpen || creditsOpen) return;
+    if (prevFocusStageRef.current === activeStage) return;
+    prevFocusStageRef.current = activeStage;
+    if (flowerCrownOpen || creditsOpen) return;
     const raf = requestAnimationFrame(() => {
       const heading = document.querySelector<HTMLElement>('[data-stage-heading]');
       heading?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
-  }, [stage, gatePassed, flowerCrownOpen, creditsOpen]);
+  }, [activeStage, flowerCrownOpen, creditsOpen]);
 
   const handleToggleLights = useCallback(() => {
     dispatch({ type: 'TOGGLE_LIGHTS' });
@@ -354,8 +319,9 @@ export default function App() {
 
   const handleReplay = useCallback(() => {
     blowDetector.reset();
+    audio.stopSong();
     dispatch({ type: 'REPLAY' });
-  }, [blowDetector, dispatch]);
+  }, [blowDetector, audio, dispatch]);
 
   const stageTitle = useMemo(() => {
     if (countdown.age) return `Happy ${countdown.ageOrdinal} Birthday, ${config.name}`;
@@ -368,7 +334,7 @@ export default function App() {
 
   const fallback2d = (
     <Fallback2D
-      stage={stage}
+      stage={activeStage}
       lightsOn={lightsOn}
       doorOpen={doorOpen}
       giftUnwrapped={giftUnwrapped}
@@ -442,13 +408,15 @@ export default function App() {
           ✦ {config.name}
         </button>
 
-        <div className="pointer-events-auto">
-          <Stepper
-            currentStage={stage}
-            completedChapters={completedChapters}
-            onSelectStage={handleSelectStage}
-          />
-        </div>
+        {!isTimerLocked && (
+          <div className="pointer-events-auto">
+            <Stepper
+              currentStage={activeStage}
+              completedChapters={completedChapters}
+              onSelectStage={handleSelectStage}
+            />
+          </div>
+        )}
 
         <div className="pointer-events-auto flex items-center gap-2">
           {gyroNeeded && !gyroEnabled && (
@@ -490,36 +458,38 @@ export default function App() {
       <main className="landscape-compact pointer-events-none relative z-10 flex flex-1 flex-col justify-between px-4 pb-4 pt-2 sm:px-6 sm:pb-6">
         <AnimatePresence mode="wait">
           <motion.div
-            key={stage}
+            key={activeStage}
             initial={reducedMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: -10 }}
             transition={{ duration: 0.22 }}
             className="pointer-events-none flex flex-1 flex-col"
           >
-            {(stage === 'hero' ||
-              stage === 'dark-room' ||
-              stage === 'empty-room' ||
-              stage === 'hallway' ||
-              stage === 'gift') && (
+            {(activeStage === 'hero' ||
+              activeStage === 'dark-room' ||
+              activeStage === 'empty-room' ||
+              activeStage === 'hallway' ||
+              activeStage === 'gift') && (
               <StoryOverlay
-                stage={stage}
+                stage={activeStage}
                 name={config.name}
                 nickname={config.nickname}
                 birthdayDate={config.birthdayDate}
                 birthYear={config.birthYear}
                 timeZone={config.timezone}
-                forceParty={effectiveForceParty}
+                forceParty={false}
                 countdown={countdown}
                 lightsOn={lightsOn}
                 doorOpen={doorOpen}
                 giftUnwrapped={giftUnwrapped}
                 reducedMotion={reducedMotion}
                 onStartStory={() => {
+                  if (isTimerLocked) return;
                   audio.playSfx('chime');
                   goToStage('dark-room');
                 }}
                 onSkipToCelebration={() => {
+                  if (isTimerLocked) return;
                   goToStage('celebration');
                   fireConfetti();
                 }}
@@ -532,23 +502,20 @@ export default function App() {
               />
             )}
 
-            {stage === 'celebration' && (
+            {activeStage === 'celebration' && (
               <CelebrationOverlay
                 name={config.name}
                 birthYear={config.birthYear}
-                birthdayDate={config.birthdayDate}
-                timeZone={config.timezone}
-                forceParty={effectiveForceParty}
                 countdown={countdown}
                 flamesLit={flamesLit}
                 blowStatus={blowDetector.status}
                 blowLevel={blowDetector.level}
-                reducedMotion={reducedMotion}
                 onStartMicBlow={blowDetector.startListening}
                 onTapBlow={handleBlowOut}
                 onRelight={() => {
                   dispatch({ type: 'RELIGHT_CANDLES' });
                   blowDetector.reset();
+                  audio.stopSong();
                   audio.playSfx('chime');
                 }}
                 onBurstConfetti={fireConfetti}
@@ -558,7 +525,7 @@ export default function App() {
               />
             )}
 
-            {stage === 'letter' && (
+            {activeStage === 'letter' && (
               <LetterOverlay
                 name={config.name}
                 nickname={config.nickname}
@@ -573,9 +540,10 @@ export default function App() {
               />
             )}
 
-            {stage === 'finale' && (
+            {activeStage === 'finale' && (
               <FinaleOverlay
                 name={config.name}
+                senderName={config.senderName}
                 countdown={countdown}
                 wishCount={wishCount}
                 reducedMotion={reducedMotion}
@@ -596,7 +564,7 @@ export default function App() {
 
       {/* Global polite live region announcing stage transitions */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {gatePassed ? STAGE_LABELS[stage] : ''}
+        {STAGE_LABELS[activeStage]}
       </div>
 
       {/* Non-blocking Midnight Rollover Toast */}
@@ -628,19 +596,6 @@ export default function App() {
           </Button>
         </div>
       )}
-
-      {/* Loader & Gesture Audio Gate */}
-      <AnimatePresence>
-        {!gatePassed && (
-          <LoaderGate
-            name={config.name}
-            progress={loadProgress}
-            assetsReady={assetsReady}
-            webglSupported={webglSupported}
-            onBegin={handleBegin}
-          />
-        )}
-      </AnimatePresence>
 
       {/* Sketchfab Flower Crown Interactive Embed (with offline fallback) */}
       <FlowerCrownModal

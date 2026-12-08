@@ -1,10 +1,10 @@
 {
   "name": "Friend",
   "nickname": "Buddy",
-  "senderName": "Your Friends",
+  "senderName": "Your Dear Friend, Bob",
   "birthYear": 1996,
-  "birthdayDate": "",
-  "timezone": "",
+  "birthdayDate": "2026-12-12",
+  "timezone": "Asia/Kolkata",
   "message": "",
   "scrollMessage": "",
   "photoUrl": "",

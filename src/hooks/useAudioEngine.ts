@@ -70,6 +70,8 @@ export function useAudioEngine() {
   const noteIdxRef = useRef(0);
   const moodRef = useRef<AmbientMood>('none');
   const duckedRef = useRef(false);
+  const songRef = useRef<HTMLAudioElement | null>(null);
+  const songPlayingRef = useRef(false);
 
   const [unlocked, setUnlocked] = useState(false);
   const [muted, setMuted] = useState<boolean>(() =>
@@ -143,11 +145,12 @@ export function useAudioEngine() {
   );
 
   const unlock = useCallback(
-    async (startMuted = false) => {
-      mutedRef.current = startMuted;
-      setMuted(startMuted);
+    async (startMuted?: boolean) => {
+      const nextMuted = typeof startMuted === 'boolean' ? startMuted : mutedRef.current;
+      mutedRef.current = nextMuted;
+      setMuted(nextMuted);
       const ctx = ensureContext();
-      if (!startMuted && ctx && ctx.state === 'suspended') {
+      if (!nextMuted && ctx && ctx.state === 'suspended') {
         try {
           await ctx.resume();
         } catch {
@@ -167,6 +170,12 @@ export function useAudioEngine() {
     const ctx = ensureContext();
     if (!nextMuted && ctx && ctx.state === 'suspended') {
       void ctx.resume();
+    }
+    if (songRef.current) {
+      songRef.current.muted = nextMuted;
+      if (!nextMuted && songPlayingRef.current && songRef.current.paused) {
+        void songRef.current.play().catch(() => {});
+      }
     }
     syncMasterGain();
   }, [ensureContext, syncMasterGain]);
@@ -304,8 +313,38 @@ export function useAudioEngine() {
     }
   }, []);
 
+  const stopSong = useCallback(() => {
+    songPlayingRef.current = false;
+    if (songRef.current) {
+      songRef.current.pause();
+      songRef.current.currentTime = 0;
+    }
+  }, []);
+
+  const playSong = useCallback(() => {
+    if (typeof Audio === 'undefined') return;
+    songPlayingRef.current = true;
+    moodRef.current = 'none';
+    stopAmbient();
+    if (!songRef.current) {
+      const el = new Audio('/audio/Magale.mp3');
+      el.preload = 'auto';
+      el.volume = 0.85;
+      el.addEventListener('ended', () => {
+        songPlayingRef.current = false;
+      });
+      songRef.current = el;
+    }
+    songRef.current.muted = mutedRef.current;
+    songRef.current.currentTime = 0;
+    void songRef.current.play().catch(() => {});
+  }, [stopAmbient]);
+
   const setAmbientMood = useCallback(
     (mood: AmbientMood) => {
+      if (songPlayingRef.current) {
+        return;
+      }
       if (moodRef.current === mood && (loopTimerRef.current !== null || ambientSourceRef.current !== null)) {
         return;
       }
@@ -366,11 +405,12 @@ export function useAudioEngine() {
   useEffect(() => {
     return () => {
       stopAmbient();
+      stopSong();
       if (ctxRef.current && ctxRef.current.state !== 'closed') {
         void ctxRef.current.close();
       }
     };
-  }, [stopAmbient]);
+  }, [stopAmbient, stopSong]);
 
   return useMemo(
     () => ({
@@ -379,9 +419,11 @@ export function useAudioEngine() {
       unlock,
       toggleMute,
       playSfx,
+      playSong,
+      stopSong,
       setAmbientMood,
       setDucking,
     }),
-    [unlocked, muted, unlock, toggleMute, playSfx, setAmbientMood, setDucking]
+    [unlocked, muted, unlock, toggleMute, playSfx, playSong, stopSong, setAmbientMood, setDucking]
   );
 }

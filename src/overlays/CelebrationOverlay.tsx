@@ -17,19 +17,14 @@ import { CELEBRATION_COPY } from '../content/story';
 import { Button } from '../ui/Button';
 import { GlassPanel } from '../ui/GlassPanel';
 import { Pill } from '../ui/Pill';
-import { CountdownHUD } from './CountdownHUD';
 
 interface CelebrationOverlayProps {
   name: string;
   birthYear: number;
-  birthdayDate: string;
-  timeZone: string;
-  forceParty: boolean;
   countdown: CountdownEvaluation;
   flamesLit: boolean;
   blowStatus: BlowStatus;
   blowLevel?: number;
-  reducedMotion: boolean;
   onStartMicBlow: () => void;
   onTapBlow: () => void;
   onRelight: () => void;
@@ -42,14 +37,10 @@ interface CelebrationOverlayProps {
 export function CelebrationOverlay({
   name,
   birthYear,
-  birthdayDate,
-  timeZone,
-  forceParty,
   countdown,
   flamesLit,
   blowStatus,
   blowLevel = 0,
-  reducedMotion,
   onStartMicBlow,
   onTapBlow,
   onRelight,
@@ -59,17 +50,11 @@ export function CelebrationOverlay({
   onContinueToLetter,
 }: CelebrationOverlayProps) {
   const [captionOpen, setCaptionOpen] = useState(true);
-  const isEarlyPeek = countdown.mode === 'countdown' || countdown.isEarlyPeek;
 
   return (
     <section className="pointer-events-none flex flex-1 flex-col items-center justify-between gap-2 py-1 text-center">
       <div className="pointer-events-none flex max-w-xl flex-col items-center gap-1.5">
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5">
-          {isEarlyPeek && (
-            <Pill className="border-[var(--accent-c)]/50 uppercase tracking-wider text-[var(--accent-c)]">
-              Early peek
-            </Pill>
-          )}
           {countdown.hasDate && countdown.isValidDate && (
             <Pill>
               ✦ {countdown.formattedDate}
@@ -86,19 +71,6 @@ export function CelebrationOverlay({
           Happy {countdown.ageOrdinal ? `${countdown.ageOrdinal} ` : ''}Birthday,{' '}
           <span className="gradient-text">{name}</span>!
         </h2>
-
-        {isEarlyPeek && countdown.hasDate && (
-          <div className="pointer-events-auto">
-            <CountdownHUD
-              birthdayDate={birthdayDate}
-              birthYear={birthYear}
-              timeZone={timeZone}
-              forceParty={forceParty}
-              compact
-              reducedMotion={reducedMotion}
-            />
-          </div>
-        )}
       </div>
 
       {/* Low-profile bottom HUD dock with collapsible caption so 3D cake & room stay clear */}

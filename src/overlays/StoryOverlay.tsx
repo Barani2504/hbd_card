@@ -7,6 +7,7 @@ import {
   FastForward,
   Gift,
   Lightbulb,
+  Lock,
   MessageSquare,
   Sparkles,
 } from 'lucide-react';
@@ -141,7 +142,8 @@ export function StoryOverlay({
   const [captionOpen, setCaptionOpen] = useState(true);
 
   if (stage === 'hero') {
-    const isBirthdayNow = countdown.mode === 'celebration' && !countdown.isEarlyPeek;
+    const isLocked = countdown.mode === 'countdown';
+    const isBirthdayNow = countdown.mode === 'celebration';
     const chipLabel =
       countdown.hasDate && countdown.isValidDate
         ? countdown.age !== null
@@ -175,38 +177,46 @@ export function StoryOverlay({
           </motion.h1>
 
           <p className="mx-auto mt-2 max-w-md text-xs text-[var(--muted)] sm:text-sm">
-            {countdown.mode === 'countdown'
-              ? `Drag the 3D scene to explore while we count down — or step into the story anytime.`
+            {isLocked
+              ? `Your birthday surprise unlocks at 12:00 AM IST on ${countdown.formattedDate ?? '12-12-2026'}. Drag the 3D scene while you wait!`
               : `Drag the 3D scene to spin, then step inside the story crafted for ${nickname || name}.`}
           </p>
         </div>
 
         <div className="pointer-events-none flex w-full max-w-xl flex-col items-center gap-3">
-          <div className="pointer-events-auto w-full">
-            <CountdownHUD
-              birthdayDate={birthdayDate}
-              birthYear={birthYear}
-              timeZone={timeZone}
-              forceParty={forceParty}
-              reducedMotion={reducedMotion}
-            />
-          </div>
+          {isLocked ? (
+            <>
+              <div className="pointer-events-auto w-full">
+                <CountdownHUD
+                  birthdayDate={birthdayDate}
+                  birthYear={birthYear}
+                  timeZone={timeZone}
+                  forceParty={forceParty}
+                  reducedMotion={reducedMotion}
+                />
+              </div>
+              <Pill className="pointer-events-auto inline-flex items-center gap-1.5 text-xs text-[var(--muted)]">
+                <Lock className="h-3.5 w-3.5 text-[var(--accent-a)]" aria-hidden="true" />
+                Card unlocks automatically when timer reaches 00:00:00
+              </Pill>
+            </>
+          ) : (
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5">
+              <Button variant="primary" onClick={onStartStory}>
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                Begin the Story
+              </Button>
 
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5">
-            <Button variant="primary" onClick={onStartStory}>
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Begin the Story
-            </Button>
-
-            <Button
-              variant="glass"
-              onClick={onSkipToCelebration}
-              title="Skip straight to the birthday cake"
-            >
-              <FastForward className="h-4 w-4" aria-hidden="true" />
-              Skip / Explore Party
-            </Button>
-          </div>
+              <Button
+                variant="glass"
+                onClick={onSkipToCelebration}
+                title="Skip straight to the birthday cake"
+              >
+                <FastForward className="h-4 w-4" aria-hidden="true" />
+                Skip / Explore Party
+              </Button>
+            </div>
+          )}
         </div>
       </section>
     );

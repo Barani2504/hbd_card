@@ -49,7 +49,7 @@ export function createInitialStoryState(initialStage: StageId = 'hero'): StorySt
     flamesLit: true,
     wishCount: 0,
     burstSignal: 0,
-    gatePassed: false,
+    gatePassed: true,
     loadProgress: 0,
     assetsReady: false,
     webglLost: false,

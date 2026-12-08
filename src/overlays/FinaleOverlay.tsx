@@ -22,6 +22,7 @@ import { Pill } from '../ui/Pill';
 
 interface FinaleOverlayProps {
   name: string;
+  senderName: string;
   countdown: CountdownEvaluation;
   wishCount: number;
   reducedMotion: boolean;
@@ -35,6 +36,7 @@ interface FinaleOverlayProps {
 
 export function FinaleOverlay({
   name,
+  senderName,
   countdown,
   wishCount,
   reducedMotion,
@@ -92,6 +94,9 @@ export function FinaleOverlay({
         >
           Here’s to your best year yet, <span className="gradient-text">{name}</span>
         </h2>
+        <p className="font-script pointer-events-none mt-1.5 text-2xl font-semibold text-[var(--fg)]">
+          — {senderName}
+        </p>
 
         {/* Rising wish text animation */}
         <AnimatePresence>
