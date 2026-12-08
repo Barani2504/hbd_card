@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
+  ChevronDown,
   DoorOpen,
   FastForward,
   Gift,
   Lightbulb,
+  MessageSquare,
   Sparkles,
 } from 'lucide-react';
 import type { StageId } from '../scenes/sceneTypes';
@@ -136,6 +138,8 @@ export function StoryOverlay({
   onReturnInside,
   onUnwrapGift,
 }: StoryOverlayProps) {
+  const [captionOpen, setCaptionOpen] = useState(true);
+
   if (stage === 'hero') {
     const isBirthdayNow = countdown.mode === 'celebration' && !countdown.isEarlyPeek;
     const chipLabel =
@@ -271,11 +275,15 @@ export function StoryOverlay({
         )}
       </div>
 
-      {/* Compact Bottom Action Dock (max 32dvh on mobile so 3D gets 55%+ viewport) */}
-      <GlassPanel className="pointer-events-auto max-h-[32dvh] w-full max-w-lg overflow-y-auto p-4 text-center sm:p-5">
-        <WordReveal lines={lines} reducedMotion={reducedMotion} />
+      {/* Compact Bottom Action Dock with collapsible caption so 3D room stays unobstructed */}
+      <GlassPanel className="pointer-events-auto w-full max-w-xl px-3.5 py-2.5 text-center sm:px-4 sm:py-3">
+        {captionOpen && (
+          <div className="mb-2 border-b border-[var(--line)] pb-1.5">
+            <WordReveal lines={lines} reducedMotion={reducedMotion} />
+          </div>
+        )}
 
-        <div className="mt-3.5 flex items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <Button
             variant="glass"
             iconOnly
@@ -286,7 +294,7 @@ export function StoryOverlay({
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
 
-          <Button variant="primary" onClick={handlePrimary}>
+          <Button variant="primary" onClick={handlePrimary} className="px-4 py-1.5 text-xs sm:text-sm">
             <ActionIcon className="h-4 w-4" aria-hidden="true" />
             {actionLabel}
           </Button>
@@ -299,6 +307,21 @@ export function StoryOverlay({
             title="Skip to Celebration"
           >
             <FastForward className="h-4 w-4" aria-hidden="true" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            iconOnly
+            onClick={() => setCaptionOpen((o) => !o)}
+            aria-expanded={captionOpen}
+            aria-label={captionOpen ? 'Minimize story caption' : 'Show story caption'}
+            title={captionOpen ? 'Hide prompt' : 'Show prompt'}
+          >
+            {captionOpen ? (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            )}
           </Button>
         </div>
       </GlassPanel>

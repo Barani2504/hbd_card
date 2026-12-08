@@ -8,6 +8,7 @@ export function HotspotAffordance({
   label,
   position = [0, 0, 0],
   ringPosition = [0, 0.08, 0],
+  pillPosition,
   active = true,
   reducedMotion = false,
   onTrigger,
@@ -16,6 +17,7 @@ export function HotspotAffordance({
   label: string;
   position?: [number, number, number];
   ringPosition?: [number, number, number];
+  pillPosition?: [number, number, number];
   active?: boolean;
   reducedMotion?: boolean;
   onTrigger: () => void;
@@ -71,10 +73,10 @@ export function HotspotAffordance({
             />
           </mesh>
           <Html
-            position={[ringPosition[0], ringPosition[1] + 1.45, ringPosition[2]]}
+            position={pillPosition ?? [ringPosition[0], ringPosition[1] + 1.15, ringPosition[2]]}
             center
             distanceFactor={8}
-            zIndexRange={[5, 0]}
+            zIndexRange={[15, 11]}
           >
             <button
               type="button"

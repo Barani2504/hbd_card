@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Float, Sparkles } from '@react-three/drei';
+import { Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { ModelWithFallback } from './ModelWithFallback';
 import { HotspotAffordance } from './HotspotAffordance';
+import { useBirthdayPhotoTexture } from './BirthdayPhotoTexture';
 import {
   ProceduralBalloonArch,
   ProceduralBalloons,
   ProceduralCake,
   ProceduralCrown,
+  ProceduralDoor,
 } from './ProceduralFallbacks';
 
 function createFlameTexture(): THREE.CanvasTexture {
@@ -47,6 +49,7 @@ export function CelebrationScene({
   flamesLit,
   burstSignal,
   micLevel,
+  photoUrl = '',
   reducedMotion,
   showCrown = true,
   onBlowTap,
@@ -54,11 +57,13 @@ export function CelebrationScene({
   flamesLit: boolean;
   burstSignal: number;
   micLevel: number;
+  photoUrl?: string;
   reducedMotion: boolean;
   showCrown?: boolean;
   onBlowTap: () => void;
 }) {
   const cakeGroupRef = useRef<THREE.Group>(null);
+  const photoTexture = useBirthdayPhotoTexture(photoUrl);
   const flameRefs = useRef<Array<THREE.Sprite | null>>([]);
   const flameLightRef = useRef<THREE.PointLight>(null);
   const haloRingRef = useRef<THREE.Mesh>(null);
@@ -74,7 +79,7 @@ export function CelebrationScene({
     const pts: Array<[number, number, number]> = [];
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
-      pts.push([Math.cos(a) * 0.24, 0.62, Math.sin(a) * 0.24]);
+      pts.push([Math.cos(a) * 0.22, 0.58, Math.sin(a) * 0.22]);
     }
     return pts;
   }, []);
@@ -159,10 +164,6 @@ export function CelebrationScene({
 
     if (flamesLit) {
       litElapsedRef.current += dt;
-    }
-
-    if (cakeGroupRef.current && !reducedMotion) {
-      cakeGroupRef.current.rotation.y = t * 0.18;
     }
 
     // Staggered candle lighting one by one
@@ -250,11 +251,11 @@ export function CelebrationScene({
 
   return (
     <group position={[0, -0.85, 0]}>
-      {/* Enclosing room so all celebration models sit inside the room */}
+      {/* Enclosing room fixed in world space so all celebration models sit and rotate together inside it */}
       <ModelWithFallback
         url="/models/room-backdrop.glb"
-        targetSize={11.5}
-        position={[0, -0.18, -1.65]}
+        targetSize={12.0}
+        position={[0, -0.18, -1.6]}
         fallback={
           <mesh position={[0, 1.8, -3.5]}>
             <boxGeometry args={[9.5, 4.8, 0.25]} />
@@ -263,25 +264,67 @@ export function CelebrationScene({
         }
       />
 
+      {/* Closed & locked wooden door fitted inside the left wall doorway of the celebration room */}
+      <group position={[-5.54, -0.16, -1.25]}>
+        <mesh position={[0.02, 1.96, 0]}>
+          <boxGeometry args={[0.04, 3.9, 1.78]} />
+          <meshStandardMaterial color="#090517" />
+        </mesh>
+        <mesh position={[0.05, 1.97, -0.92]}>
+          <boxGeometry args={[0.12, 3.94, 0.09]} />
+          <meshStandardMaterial color="#4a2e1d" roughness={0.7} />
+        </mesh>
+        <mesh position={[0.05, 1.97, 0.92]}>
+          <boxGeometry args={[0.12, 3.94, 0.09]} />
+          <meshStandardMaterial color="#4a2e1d" roughness={0.7} />
+        </mesh>
+        <mesh position={[0.05, 3.96, 0]}>
+          <boxGeometry args={[0.12, 0.12, 1.92]} />
+          <meshStandardMaterial color="#4a2e1d" roughness={0.7} />
+        </mesh>
+      </group>
+      <group position={[-5.47, -0.16, -2.11]} rotation={[0, -Math.PI / 2, 0]}>
+        <group position={[0.89, 0, 0]}>
+          <ModelWithFallback
+            url="/models/wooden-door.glb"
+            targetSize={3.9}
+            fallback={<ProceduralDoor open={false} scale={1.35} />}
+          />
+        </group>
+      </group>
+
       {/* Warm interior room lighting */}
-      <pointLight position={[0, 3.1, 1.8]} color="#fff1dc" intensity={10} distance={18} />
-      <pointLight position={[-2.4, 2.2, 0.4]} color="#ffb8e1" intensity={5} distance={14} />
+      <pointLight position={[0, 3.2, 2.0]} color="#fff1dc" intensity={10} distance={18} />
+      <pointLight position={[-2.6, 2.2, 0.4]} color="#ffb8e1" intensity={5} distance={14} />
 
       <pointLight
         ref={flameLightRef}
-        position={[0, 1.8, 0.5]}
+        position={[0, 2.1, 0.6]}
         color="#ffbe55"
         intensity={flamesLit ? 4.5 : 0}
         distance={10}
       />
 
-      <group position={[0, 0.14, -1.25]}>
-        <ProceduralBalloonArch scale={0.86} />
+      {/* Balloon arch anchored neatly behind the cake inside the room */}
+      <group position={[0, 0.08, -1.25]}>
+        <ProceduralBalloonArch scale={0.8} />
       </group>
 
-      {/* Mic-responsive glow halo ring around the cake */}
-      <mesh ref={haloRingRef} position={[0, -0.02, 0.32]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.36, 1.6, 48]} />
+      {/* Cream & gold round pedestal lifting the cake cleanly into view above bottom controls */}
+      <group position={[0, -0.16, 0.45]}>
+        <mesh position={[0, 0.18, 0]}>
+          <cylinderGeometry args={[0.92, 1.0, 0.36, 36]} />
+          <meshStandardMaterial color="#fdf4ff" roughness={0.35} metalness={0.1} />
+        </mesh>
+        <mesh position={[0, 0.37, 0]}>
+          <cylinderGeometry args={[0.96, 0.96, 0.04, 36]} />
+          <meshStandardMaterial color="#ffd36e" roughness={0.25} metalness={0.75} />
+        </mesh>
+      </group>
+
+      {/* Mic-responsive glow halo ring around the pedestal */}
+      <mesh ref={haloRingRef} position={[0, -0.13, 0.45]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.18, 1.4, 48]} />
         <meshBasicMaterial
           color="#55d8ff"
           transparent
@@ -294,16 +337,17 @@ export function CelebrationScene({
 
       <HotspotAffordance
         label="Tap cake"
-        ringPosition={[0, 0.02, 0.32]}
+        ringPosition={[0, -0.1, 1.4]}
+        pillPosition={[1.05, 0.32, 0.5]}
         active={flamesLit}
         reducedMotion={reducedMotion}
         onTrigger={onBlowTap}
       >
-        <group ref={cakeGroupRef} position={[0, -0.02, 0.32]}>
+        <group ref={cakeGroupRef} position={[0, 0.22, 0.45]}>
           <ModelWithFallback
             url="/models/celebration-cake.glb"
-            targetSize={2.45}
-            fallback={<ProceduralCake scale={1.02} />}
+            targetSize={2.25}
+            fallback={<ProceduralCake scale={0.96} />}
           />
 
           {candlePositions.map((pos, idx) => (
@@ -330,31 +374,69 @@ export function CelebrationScene({
         </group>
       </HotspotAffordance>
 
+      {/* Standing gold photo frame with Birthday People photo inside the room */}
+      <group position={[2.25, -0.16, 0.1]} rotation={[0, -0.42, 0]}>
+        {/* Easel base & rear leg */}
+        <mesh position={[0, 0.85, -0.22]} rotation={[0.24, 0, 0]}>
+          <boxGeometry args={[0.1, 1.65, 0.08]} />
+          <meshStandardMaterial color="#c89d4c" metalness={0.75} roughness={0.28} />
+        </mesh>
+        <mesh position={[0, 0.05, 0]}>
+          <cylinderGeometry args={[0.55, 0.62, 0.1, 24]} />
+          <meshStandardMaterial color="#f5e9ff" roughness={0.4} />
+        </mesh>
+        {/* Ornate gold photo frame */}
+        <group position={[0, 1.02, 0.04]} rotation={[-0.08, 0, 0]}>
+          <mesh position={[0, 0, -0.04]}>
+            <boxGeometry args={[1.3, 1.58, 0.08]} />
+            <meshStandardMaterial color="#f3cc6d" metalness={0.82} roughness={0.22} />
+          </mesh>
+          {/* Inner cream mat */}
+          <mesh position={[0, 0, 0.005]}>
+            <planeGeometry args={[1.16, 1.44]} />
+            <meshStandardMaterial color="#fff9f4" roughness={0.6} />
+          </mesh>
+          {/* Birthday People photo */}
+          <mesh position={[0, 0, 0.012]}>
+            <planeGeometry args={[1.06, 1.32]} />
+            <meshBasicMaterial map={photoTexture} />
+          </mesh>
+        </group>
+      </group>
+
       {/* Smoke wisps */}
       <instancedMesh ref={smokeRef} args={[undefined, undefined, smokeCount]} frustumCulled={false}>
         <sphereGeometry args={[0.6, 10, 10]} />
         <meshBasicMaterial color="#e6e0f8" transparent opacity={0.42} depthWrite={false} />
       </instancedMesh>
 
-      <Float speed={reducedMotion ? 0 : 1.5} floatIntensity={reducedMotion ? 0 : 0.35}>
-        <ModelWithFallback
-          url="/models/air-balloons.glb"
-          targetSize={1.85}
-          position={[-2.15, 0.45, -0.15]}
-          fallback={<ProceduralBalloons scale={1} />}
-        />
-      </Float>
+      {/* Heart balloons grounded neatly on the left inside the room */}
+      <ModelWithFallback
+        url="/models/air-balloons.glb"
+        targetSize={1.65}
+        position={[-2.55, 0.48, -0.35]}
+        fallback={<ProceduralBalloons scale={0.95} />}
+      />
 
+      {/* Crown placed neatly on a velvet cushion pedestal inside the room */}
       {showCrown && (
-        <Float speed={reducedMotion ? 0 : 1.8} floatIntensity={reducedMotion ? 0 : 0.3}>
+        <group position={[-1.9, -0.16, 0.65]}>
+          <mesh position={[0, 0.18, 0]}>
+            <cylinderGeometry args={[0.48, 0.54, 0.36, 28]} />
+            <meshStandardMaterial color="#4f2a8c" roughness={0.65} />
+          </mesh>
+          <mesh position={[0, 0.37, 0]}>
+            <cylinderGeometry args={[0.5, 0.5, 0.04, 28]} />
+            <meshStandardMaterial color="#ffd36e" metalness={0.75} roughness={0.25} />
+          </mesh>
           <ModelWithFallback
             url="/models/crown.glb"
-            targetSize={0.95}
-            position={[1.95, 0.72, 0.25]}
-            rotation={[0.22, -0.45, 0.1]}
-            fallback={<ProceduralCrown scale={0.9} />}
+            targetSize={0.85}
+            position={[0, 0.39, 0]}
+            rotation={[0.08, 0.35, 0]}
+            fallback={<ProceduralCrown scale={0.75} />}
           />
-        </Float>
+        </group>
       )}
 
       <instancedMesh ref={confettiRef} args={[undefined, undefined, count]} frustumCulled={false}>

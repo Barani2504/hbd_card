@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Flower2, Info, RotateCcw, Share2, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  Flower2,
+  Info,
+  MessageSquare,
+  RotateCcw,
+  Share2,
+  Sparkles,
+} from 'lucide-react';
 import type { CountdownEvaluation } from '../lib/timer';
 import { ASSET_MANIFEST } from '../config/assets.manifest';
 import { getCanonicalShareUrl } from '../config/card.config';
@@ -38,6 +47,7 @@ export function FinaleOverlay({
 }: FinaleOverlayProps) {
   const [statusMsg, setStatusMsg] = useState('');
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(true);
 
   const setCreditsModal = (open: boolean) => {
     setCreditsOpen(open);
@@ -100,25 +110,27 @@ export function FinaleOverlay({
         </AnimatePresence>
       </div>
 
-      <GlassPanel className="pointer-events-auto w-full max-w-xl p-4 sm:p-5">
-        <p className="text-xs text-[var(--muted)] sm:text-sm">{FINALE_COPY.subtitle}</p>
+      <GlassPanel className="pointer-events-auto w-full max-w-2xl px-3.5 py-2.5 sm:px-4 sm:py-3">
+        {detailsOpen && (
+          <p className="mb-2 text-xs text-[var(--muted)]">{FINALE_COPY.subtitle}</p>
+        )}
 
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
           <Button variant="glass" iconOnly onClick={onBack} aria-label="Back to Letter" title="Back">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
 
-          <Button variant="primary" onClick={handleWish}>
+          <Button variant="primary" onClick={handleWish} className="px-4 py-1.5 text-xs sm:text-sm">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             {wishCount > 0 ? 'Send Another Wish' : 'Make a Wish'}
           </Button>
 
-          <Button variant="glass" onClick={onOpenFlowerCrown}>
+          <Button variant="glass" onClick={onOpenFlowerCrown} className="px-3.5 py-1.5 text-xs sm:text-sm">
             <Flower2 className="h-4 w-4 text-[var(--accent-a)]" aria-hidden="true" />
             Flower Crown
           </Button>
 
-          <Button variant="glass" onClick={handleShare}>
+          <Button variant="glass" onClick={handleShare} className="px-3.5 py-1.5 text-xs sm:text-sm">
             <Share2 className="h-4 w-4" aria-hidden="true" />
             Share
           </Button>
@@ -126,32 +138,53 @@ export function FinaleOverlay({
           <Button variant="glass" iconOnly onClick={onReplay} aria-label="Replay Story" title="Replay">
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
           </Button>
-        </div>
 
-        {/* Quick chapter picker for replay */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 border-t border-[var(--line)] pt-3">
-          {STAGE_ORDER.filter((id) => id !== 'finale').map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onJumpStage(id)}
-              className="rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)] transition hover:text-[var(--fg)]"
-            >
-              {STAGE_LABELS[id].replace(/^Chapter \d+: /, '')}
-            </button>
-          ))}
-        </div>
-
-        <p aria-live="polite" className="mt-2 min-h-4 text-xs font-medium text-[var(--accent-c)]">
-          {statusMsg}
-        </p>
-
-        <div className="mt-1">
-          <Button variant="ghost" onClick={() => setCreditsModal(true)} className="text-xs">
-            <Info className="h-3.5 w-3.5" aria-hidden="true" />
-            3D Models, Flower Crown & Audio Credits
+          <Button
+            variant="ghost"
+            iconOnly
+            onClick={() => setDetailsOpen((o) => !o)}
+            aria-expanded={detailsOpen}
+            aria-label={detailsOpen ? 'Minimize finale panel' : 'Expand finale panel'}
+            title={detailsOpen ? 'Hide extras' : 'Show chapters & credits'}
+          >
+            {detailsOpen ? (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            )}
           </Button>
         </div>
+
+        {detailsOpen && (
+          <>
+            {/* Quick chapter picker for replay */}
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1 border-t border-[var(--line)] pt-2">
+              {STAGE_ORDER.filter((id) => id !== 'finale').map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onJumpStage(id)}
+                  className="rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted)] transition hover:text-[var(--fg)]"
+                >
+                  {STAGE_LABELS[id].replace(/^Chapter \d+: /, '')}
+                </button>
+              ))}
+            </div>
+
+            {statusMsg && (
+              <p aria-live="polite" className="mt-1.5 text-xs font-medium text-[var(--accent-c)]">
+                {statusMsg}
+              </p>
+            )}
+
+            <div className="mt-1">
+              <Button variant="ghost" onClick={() => setCreditsModal(true)} className="py-1 text-xs">
+                <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                3D Models, Flower Crown & Audio Credits
+              </Button>
+            </div>
+          </>
+        )}
       </GlassPanel>
 
       <Modal

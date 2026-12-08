@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import { Float, Sparkles } from '@react-three/drei';
-import * as THREE from 'three';
 import { ProceduralCrown } from './ProceduralFallbacks';
 import { ModelWithFallback } from './ModelWithFallback';
+import { useBirthdayPhotoTexture } from './BirthdayPhotoTexture';
 
 export function LetterFrame3D({
   photoUrl,
@@ -12,50 +11,13 @@ export function LetterFrame3D({
   photoUrl: string;
   reducedMotion: boolean;
 }) {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  const texture = useBirthdayPhotoTexture(photoUrl);
   const { size } = useThree();
   const isDesktop = size.width >= 768;
   // Position 3D frame in the left column on desktop and top-center window on mobile
   const framePos: [number, number, number] = isDesktop ? [-1.85, 0.25, -0.3] : [0, 0.85, -0.4];
 
-  useEffect(() => {
-    const trimmed = photoUrl.trim();
-    if (!trimmed) {
-      setTexture(null);
-      return;
-    }
-
-    let cancelled = false;
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin('anonymous');
-    loader.load(
-      trimmed,
-      (loaded) => {
-        if (cancelled) {
-          loaded.dispose();
-          return;
-        }
-        loaded.colorSpace = THREE.SRGBColorSpace;
-        setTexture(loaded);
-      },
-      undefined,
-      () => {
-        if (!cancelled) setTexture(null);
-      }
-    );
-
-    return () => {
-      cancelled = true;
-    };
-  }, [photoUrl]);
-
-  useEffect(() => {
-    return () => {
-      texture?.dispose();
-    };
-  }, [texture]);
-
-  if (!texture) {
+  if (!photoUrl.trim()) {
     return (
       <group position={framePos}>
         <Float speed={reducedMotion ? 0 : 1.3} floatIntensity={reducedMotion ? 0 : 0.45}>

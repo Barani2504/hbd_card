@@ -25,11 +25,11 @@ const CAMERA_PRESETS: Record<StageId, { pos: [number, number, number]; target: [
   hero: { pos: [0, 1.7, 7.1], target: [0, 0.25, 0] },
   'dark-room': { pos: [0, 0.5, 4.6], target: [0, 0.35, 0] },
   'empty-room': { pos: [2.4, 1.35, 3.2], target: [-2.4, 0.45, -0.35] },
-  hallway: { pos: [2.8, 1.45, 3.6], target: [-0.4, 0.45, -0.6] },
-  gift: { pos: [0, 1.3, 4.7], target: [0, 0.15, 0] },
-  celebration: { pos: [0, 1.35, 5.1], target: [0, 0.15, -0.3] },
+  hallway: { pos: [0.1, 0.9, 5.2], target: [0, 0.2, 0] },
+  gift: { pos: [1.5, 1.35, 4.1], target: [-0.35, -0.05, 0] },
+  celebration: { pos: [0, 1.45, 5.1], target: [0, -0.25, -0.15] },
   letter: { pos: [0, 1.0, 6.0], target: [0, 0.2, 0] },
-  finale: { pos: [0, 1.4, 5.3], target: [0, 0.15, -0.3] },
+  finale: { pos: [0, 1.5, 5.3], target: [0, -0.25, -0.15] },
 };
 
 function ProgressBridge() {
@@ -132,12 +132,28 @@ function ParallaxAndSwayGroup({
   useFrame(({ clock }, rawDelta) => {
     if (!groupRef.current) return;
     const dt = Math.min(rawDelta, 0.05);
+    // Keep room-based stages completely fixed in world space so walls/floor never wobble or tilt;
+    // CameraControls orbits the camera cleanly so everything inside the room moves together.
+    const isFixedRoomStage =
+      stage === 'dark-room' ||
+      stage === 'empty-room' ||
+      stage === 'hallway' ||
+      stage === 'gift' ||
+      stage === 'celebration' ||
+      stage === 'finale';
+
+    if (isFixedRoomStage || reducedMotion) {
+      groupRef.current.rotation.set(0, 0, 0);
+      groupRef.current.scale.setScalar(1);
+      return;
+    }
+
     const t = clock.elapsedTime;
-    const swayX = reducedMotion ? 0 : Math.sin(t * 0.65) * 0.014;
-    const swayY = reducedMotion ? 0 : Math.cos(t * 0.5) * 0.01;
-    const tx = reducedMotion ? 0 : (pointer.current.x + gyro.current.x) * 0.12 + swayX;
-    const ty = reducedMotion ? 0 : -(pointer.current.y + gyro.current.y) * 0.08 + swayY;
-    const alpha = reducedMotion ? 1 : 1 - Math.exp(-dt * 5);
+    const swayX = Math.sin(t * 0.65) * 0.014;
+    const swayY = Math.cos(t * 0.5) * 0.01;
+    const tx = (pointer.current.x + gyro.current.x) * 0.12 + swayX;
+    const ty = -(pointer.current.y + gyro.current.y) * 0.08 + swayY;
+    const alpha = 1 - Math.exp(-dt * 5);
 
     groupRef.current.rotation.y += (tx - groupRef.current.rotation.y) * alpha;
     groupRef.current.rotation.x += (ty - groupRef.current.rotation.x) * alpha;
@@ -344,6 +360,7 @@ const BirthdayCanvas = memo(function BirthdayCanvas({
                 flamesLit={flamesLit}
                 burstSignal={burstSignal}
                 micLevel={micLevel}
+                photoUrl={photoUrl}
                 reducedMotion={reducedMotion}
                 showCrown={stage === 'celebration' || stage === 'finale'}
                 onBlowTap={onBlowTap}

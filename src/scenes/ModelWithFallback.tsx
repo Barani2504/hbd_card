@@ -149,7 +149,7 @@ function NormalizedGlb({
         }
       }}
     >
-      <group ref={scaleGroupRef} scale={[0.01, 0.01, 0.01]}>
+      <group ref={scaleGroupRef} scale={[0.88, 0.88, 0.88]}>
         <primitive object={normalized} />
       </group>
     </group>

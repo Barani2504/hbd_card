@@ -57,8 +57,8 @@ export const CHAPTER_CONTENT: Record<ChapterContent['id'], ChapterContent> = {
     stepLabel: 'The Spooky Hallway',
     hotspotLabel: 'Return inside',
     linesBefore: [
-      'The door swings open to reveal the starlit room beyond!',
-      'Notice the mysterious glow in here — let’s head back inside!',
+      'Whoa—a friendly ghost is floating right outside the room!',
+      'Let’s go back inside the room and lock the door!',
     ],
     actionLabelBefore: 'Go Back Inside',
   },
@@ -67,12 +67,12 @@ export const CHAPTER_CONTENT: Record<ChapterContent['id'], ChapterContent> = {
     stepLabel: 'The Surprise Gift',
     hotspotLabel: 'Unwrap gift',
     linesBefore: [
-      'Wait—that was unexpected.',
-      'Look! There is a glowing gift waiting for you. Let’s unwrap it!',
+      'Phew—door locked safely behind us!',
+      'Look on the floor: {name}, a glowing gift is waiting inside the room!',
     ],
     linesAfter: [
-      'A burst of starlight! Something wonderful is waiting…',
-      'Let’s bring out the birthday cake!',
+      'A burst of starlight! Now bring out the birthday cake inside the room…',
+      'Everything is set for your celebration!',
     ],
     actionLabelBefore: 'Unwrap the Gift',
     actionLabelAfter: 'Reveal Celebration',

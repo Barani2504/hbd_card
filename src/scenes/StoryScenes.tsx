@@ -8,6 +8,7 @@ import { ModelWithFallback } from './ModelWithFallback';
 import { HotspotAffordance } from './HotspotAffordance';
 import {
   ProceduralDoor,
+  ProceduralGhost,
   ProceduralGift,
   ProceduralLightBulb,
 } from './ProceduralFallbacks';
@@ -35,6 +36,7 @@ export function StoryScenes({
   onReturnInside,
   onUnwrapGift,
 }: StoryScenesProps) {
+  const ghostRef = useRef<THREE.Group>(null);
   const giftRef = useRef<THREE.Group>(null);
   const doorPivotRef = useRef<THREE.Group>(null);
   const doorAngleRef = useRef(-Math.PI / 2);
@@ -103,6 +105,11 @@ export function StoryScenes({
         doorAngleRef.current += doorVelRef.current * dt;
       }
       doorPivotRef.current.rotation.y = doorAngleRef.current;
+    }
+
+    if (ghostRef.current && !reducedMotion) {
+      ghostRef.current.position.y = 0.02 + Math.sin(t * 2.1) * 0.14;
+      ghostRef.current.rotation.y = Math.sin(t * 0.9) * 0.25;
     }
 
     if (giftRef.current && !reducedMotion) {
@@ -218,30 +225,70 @@ export function StoryScenes({
   }
 
   if (stage === 'hallway') {
+    // Outside the room: exterior starry hallway wall + door outside + friendly ghost floating
     return (
       <group position={[0, -1.0, 0]}>
-        <pointLight position={[0.5, 2.8, 1.5]} color="#b49bff" intensity={8} distance={18} />
-        <pointLight position={[-2.5, 2.0, 0.5]} color="#55d8ff" intensity={4.5} distance={14} />
+        <pointLight position={[-1.5, 2.6, 1.8]} color="#9e7bff" intensity={6.5} distance={15} />
+        <pointLight position={[1.8, 1.8, 1.5]} color="#55d8ff" intensity={4} distance={12} />
+
+        {/* Exterior bedroom wall corridor outside the doorway */}
+        <mesh position={[1.45, 1.75, -0.35]}>
+          <boxGeometry args={[3.4, 3.8, 0.18]} />
+          <meshStandardMaterial color="#241a4a" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, -0.05, 0]}>
+          <boxGeometry args={[9, 0.12, 6]} />
+          <meshStandardMaterial color="#171033" roughness={0.9} />
+        </mesh>
+
+        {/* Ghost outside the room */}
+        <group ref={ghostRef} position={[-1.35, 0.02, 0.55]}>
+          <ModelWithFallback
+            url="/models/ghost.glb"
+            targetSize={1.55}
+            emissiveTint="#7c5cff"
+            emissiveIntensity={0.45}
+            fallback={<ProceduralGhost scale={1.1} />}
+          />
+        </group>
+
+        {/* Doorway back inside the room */}
         <HotspotAffordance
           label="Return inside"
-          position={[0, 0, 0]}
-          ringPosition={[-2.2, 0.15, 0.3]}
+          position={[1.35, 0, 0]}
+          ringPosition={[0, 0.08, 0.65]}
+          pillPosition={[0, 1.05, 0.25]}
           active
           reducedMotion={reducedMotion}
           onTrigger={onReturnInside}
         >
-          <ModelWithFallback
-            url="/models/room-backdrop.glb"
-            targetSize={10.5}
-            position={[0, 0, 0]}
-            fallback={
-              <mesh position={[0, 1.6, -2]}>
-                <boxGeometry args={[6.5, 4, 0.2]} />
-                <meshStandardMaterial color="#332659" roughness={0.85} />
-              </mesh>
-            }
-          />
+          <group position={[0, 0, -0.24]}>
+            {/* Framed wooden jambs & threshold matching wooden-door dimensions */}
+            <mesh position={[0, 1.43, -0.03]}>
+              <boxGeometry args={[1.38, 2.86, 0.06]} />
+              <meshStandardMaterial color="#0b061a" emissive="#4a2b8f" emissiveIntensity={0.3} />
+            </mesh>
+            <mesh position={[-0.7, 1.44, 0.03]}>
+              <boxGeometry args={[0.08, 2.9, 0.1]} />
+              <meshStandardMaterial color="#4a2e1d" roughness={0.7} />
+            </mesh>
+            <mesh position={[0.7, 1.44, 0.03]}>
+              <boxGeometry args={[0.08, 2.9, 0.1]} />
+              <meshStandardMaterial color="#4a2e1d" roughness={0.7} />
+            </mesh>
+            <mesh position={[0, 2.9, 0.03]}>
+              <boxGeometry args={[1.48, 0.09, 0.1]} />
+              <meshStandardMaterial color="#4a2e1d" roughness={0.7} />
+            </mesh>
+            <ModelWithFallback
+              url="/models/wooden-door.glb"
+              targetSize={2.85}
+              position={[0, 0, 0.02]}
+              fallback={<ProceduralDoor open={false} scale={1.08} />}
+            />
+          </group>
         </HotspotAffordance>
+
         {!reducedMotion && (
           <Sparkles count={30} scale={6} size={1.8} speed={0.35} color="#a78bfa" />
         )}
@@ -249,29 +296,81 @@ export function StoryScenes({
     );
   }
 
+  // Chapter 4 (gift): back INSIDE the room with the door closed & locked behind you + gift on floor
   return (
-    <group position={[0, -0.85, 0]}>
+    <group position={[0, -1.0, 0]}>
+      <pointLight position={[0.5, 3.0, 1.8]} color="#ffe6bf" intensity={9} distance={18} />
       <pointLight
-        position={[0, 3.2, 2.2]}
+        position={[0, 2.8, 2.2]}
         color={giftUnwrapped ? '#ff84c1' : '#ffd36e'}
-        intensity={giftUnwrapped ? 10 : 7}
+        intensity={giftUnwrapped ? 9 : 6}
         distance={14}
       />
-      <mesh position={[0, -0.08, 0]}>
-        <cylinderGeometry args={[1.6, 1.75, 0.14, 48]} />
-        <meshStandardMaterial color="#3c266e" metalness={0.65} roughness={0.3} />
-      </mesh>
-      <HotspotAffordance
-        label="Unwrap gift"
-        ringPosition={[0, 0.08, 0.85]}
-        active={!giftUnwrapped}
-        reducedMotion={reducedMotion}
-        onTrigger={onUnwrapGift}
-      >
-        <group ref={giftRef} position={[0, 0, 0]}>
-          <ProceduralGift scale={1.55} unwrapped={giftUnwrapped} reducedMotion={reducedMotion} />
+
+      <ModelWithFallback
+        url="/models/room-backdrop.glb"
+        targetSize={10.5}
+        position={[0, 0, 0]}
+        fallback={
+          <mesh position={[0, 1.6, -2]}>
+            <boxGeometry args={[7.5, 4, 0.2]} />
+            <meshStandardMaterial color="#332659" roughness={0.85} />
+          </mesh>
+        }
+      />
+
+      {/* Door closed & locked in the left wall */}
+      <group position={[-4.85, 0.02, 0.31]}>
+        <mesh position={[0.02, 1.72, 0]}>
+          <boxGeometry args={[0.04, 3.42, 1.56]} />
+          <meshStandardMaterial color="#090517" />
+        </mesh>
+        <mesh position={[0.05, 1.73, -0.8]}>
+          <boxGeometry args={[0.12, 3.46, 0.08]} />
+          <meshStandardMaterial color="#4a2e1d" roughness={0.7} />
+        </mesh>
+        <mesh position={[0.05, 1.73, 0.8]}>
+          <boxGeometry args={[0.12, 3.46, 0.08]} />
+          <meshStandardMaterial color="#4a2e1d" roughness={0.7} />
+        </mesh>
+        <mesh position={[0.05, 3.48, 0]}>
+          <boxGeometry args={[0.12, 0.1, 1.68]} />
+          <meshStandardMaterial color="#4a2e1d" roughness={0.7} />
+        </mesh>
+      </group>
+      <group position={[-4.79, 0.02, -0.45]} rotation={[0, -Math.PI / 2, 0]}>
+        <group position={[0.78, 0, 0]}>
+          <ModelWithFallback
+            url="/models/wooden-door.glb"
+            targetSize={3.42}
+            fallback={<ProceduralDoor open={false} scale={1.25} />}
+          />
+          {/* Gold deadbolt lock indicator on closed door */}
+          <mesh position={[0.56, 1.55, 0.08]}>
+            <boxGeometry args={[0.14, 0.18, 0.06]} />
+            <meshStandardMaterial color="#ffd36e" emissive="#ffd36e" emissiveIntensity={0.65} metalness={0.8} roughness={0.2} />
+          </mesh>
         </group>
-      </HotspotAffordance>
+      </group>
+
+      {/* Gift sitting cleanly on the bedroom floor */}
+      <group position={[0, 0.02, 0.35]}>
+        <mesh position={[0, 0.04, 0]}>
+          <cylinderGeometry args={[1.35, 1.48, 0.08, 48]} />
+          <meshStandardMaterial color="#3c266e" metalness={0.65} roughness={0.3} />
+        </mesh>
+        <HotspotAffordance
+          label="Unwrap gift"
+          ringPosition={[0, 0.08, 0.95]}
+          active={!giftUnwrapped}
+          reducedMotion={reducedMotion}
+          onTrigger={onUnwrapGift}
+        >
+          <group ref={giftRef} position={[0, 0.08, 0]}>
+            <ProceduralGift scale={1.35} unwrapped={giftUnwrapped} reducedMotion={reducedMotion} />
+          </group>
+        </HotspotAffordance>
+      </group>
       {!reducedMotion && (
         <Sparkles
           count={giftUnwrapped ? 85 : 40}

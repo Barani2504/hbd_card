@@ -234,7 +234,10 @@ test.describe('Audit Upgrade Verification', () => {
     // User remains on Dark Room until clicking Celebrate
     await expect(page2.getByText(/The Dark Room/i).first()).toBeVisible();
     await page2.getByRole('button', { name: /^Celebrate$/i }).click();
-    await expect(page2.getByRole('heading', { name: /Happy 30th Birthday, Friend/i })).toBeVisible();
+    await page2.clock.fastForward(450);
+    await expect(page2.getByRole('heading', { name: /Happy 30th Birthday, Friend/i })).toBeVisible({
+      timeout: 10000,
+    });
     await ctx2.close();
   });
 });
