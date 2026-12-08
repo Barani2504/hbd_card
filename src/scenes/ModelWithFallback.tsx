@@ -1,9 +1,34 @@
-import { Component, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
+import { easing } from 'maath';
 import * as THREE from 'three';
+import { CRITICAL_MODEL_URLS, MODEL_ASSETS } from '../config/assets.manifest';
+import type { StageId } from './sceneTypes';
 
-// Decode Draco-compressed .glb models locally (offline PWA compatible)
 useGLTF.setDecoderPath('/draco/');
+
+// Preload critical hero assets immediately on canvas chunk load
+export function preloadCriticalModels() {
+  for (const url of CRITICAL_MODEL_URLS) {
+    useGLTF.preload(url);
+  }
+}
+
+export function preloadModelsForStage(stage: StageId) {
+  const schedule =
+    typeof window !== 'undefined' && 'requestIdleCallback' in window
+      ? (cb: () => void) => window.requestIdleCallback(cb, { timeout: 1500 })
+      : (cb: () => void) => window.setTimeout(cb, 250);
+
+  schedule(() => {
+    for (const asset of MODEL_ASSETS) {
+      if (asset.preloadForStages?.includes(stage)) {
+        useGLTF.preload(asset.url);
+      }
+    }
+  });
+}
 
 interface ErrorBoundaryProps {
   fallback: ReactNode;
@@ -27,27 +52,6 @@ class ModelErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   }
 }
 
-function disposeObject3D(root: THREE.Object3D) {
-  root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (mesh.geometry) {
-      mesh.geometry.dispose();
-    }
-    if (mesh.material) {
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const mat of mats) {
-        const std = mat as THREE.MeshStandardMaterial;
-        std.map?.dispose();
-        std.normalMap?.dispose();
-        std.roughnessMap?.dispose();
-        std.metalnessMap?.dispose();
-        std.emissiveMap?.dispose();
-        mat.dispose();
-      }
-    }
-  });
-}
-
 function NormalizedGlb({
   url,
   targetSize = 2,
@@ -68,7 +72,15 @@ function NormalizedGlb({
   emissiveIntensity?: number;
 }) {
   const gltf = useGLTF(url);
+  const scaleGroupRef = useRef<THREE.Group>(null);
+  const clonedMaterialsRef = useRef<THREE.MeshStandardMaterial[]>([]);
+  const targetColorRef = useRef(new THREE.Color(emissiveTint || '#000000'));
+  const targetIntensityRef = useRef(emissiveIntensity);
 
+  targetColorRef.current.set(emissiveTint || '#000000');
+  targetIntensityRef.current = emissiveIntensity;
+
+  // Clone scene & materials ONCE per url/targetSize/centerY — never rebuild on emissive toggles
   const normalized = useMemo(() => {
     const clone = gltf.scene.clone(true);
     const box = new THREE.Box3().setFromObject(clone);
@@ -87,26 +99,49 @@ function NormalizedGlb({
       -center.z * scaleFactor
     );
 
-    if (emissiveTint) {
-      clone.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (mesh.isMesh && mesh.material) {
-          const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-          mat.emissive = new THREE.Color(emissiveTint);
-          mat.emissiveIntensity = emissiveIntensity;
-          mesh.material = mat;
+    const mats: THREE.MeshStandardMaterial[] = [];
+    clone.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh && mesh.material) {
+        if (Array.isArray(mesh.material)) {
+          mesh.material = mesh.material.map((m) => {
+            const c = m.clone() as THREE.MeshStandardMaterial;
+            mats.push(c);
+            return c;
+          });
+        } else {
+          const c = mesh.material.clone() as THREE.MeshStandardMaterial;
+          mats.push(c);
+          mesh.material = c;
         }
-      });
-    }
-
+      }
+    });
+    clonedMaterialsRef.current = mats;
     return clone;
-  }, [gltf.scene, targetSize, centerY, emissiveTint, emissiveIntensity]);
+  }, [gltf.scene, targetSize, centerY]);
 
+  // Dispose ONLY cloned materials we created — never shared glTF cache geometries or textures
   useEffect(() => {
+    const mats = clonedMaterialsRef.current;
     return () => {
-      disposeObject3D(normalized);
+      for (const m of mats) {
+        m.dispose();
+      }
     };
   }, [normalized]);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    if (scaleGroupRef.current) {
+      easing.damp3(scaleGroupRef.current.scale, [1, 1, 1], 0.18, dt);
+    }
+    for (const mat of clonedMaterialsRef.current) {
+      if (mat.emissive) {
+        mat.emissive.lerp(targetColorRef.current, Math.min(1, dt * 10));
+        mat.emissiveIntensity += (targetIntensityRef.current - mat.emissiveIntensity) * Math.min(1, dt * 10);
+      }
+    }
+  });
 
   return (
     <group
@@ -119,7 +154,9 @@ function NormalizedGlb({
         }
       }}
     >
-      <primitive object={normalized} />
+      <group ref={scaleGroupRef} scale={[0.01, 0.01, 0.01]}>
+        <primitive object={normalized} />
+      </group>
     </group>
   );
 }

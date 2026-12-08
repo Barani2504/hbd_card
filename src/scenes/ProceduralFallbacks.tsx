@@ -53,10 +53,44 @@ export function ProceduralCake({ scale = 1 }: { scale?: number }) {
 export function ProceduralGift({
   scale = 1,
   unwrapped = false,
+  reducedMotion = false,
 }: {
   scale?: number;
   unwrapped?: boolean;
+  reducedMotion?: boolean;
 }) {
+  const lidRef = useRef<THREE.Group>(null);
+  const beamRef = useRef<THREE.Mesh>(null);
+  const lidProgress = useRef(unwrapped ? 1 : 0);
+  const lidVelocity = useRef(0);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    const target = unwrapped ? 1 : 0;
+    if (reducedMotion) {
+      lidProgress.current = target;
+      lidVelocity.current = 0;
+    } else {
+      // Spring with slight overshoot for lid pop
+      const stiffness = 120;
+      const damping = 12;
+      const force = (target - lidProgress.current) * stiffness;
+      lidVelocity.current = (lidVelocity.current + force * dt) * Math.exp(-damping * dt);
+      lidProgress.current += lidVelocity.current * dt;
+    }
+
+    const p = lidProgress.current;
+    if (lidRef.current) {
+      lidRef.current.position.set(0, 0.92 + p * 0.55, -p * 0.42);
+      lidRef.current.rotation.x = -p * 0.72;
+    }
+    if (beamRef.current) {
+      const beamScale = Math.max(0.001, p);
+      beamRef.current.visible = p > 0.02;
+      beamRef.current.scale.set(beamScale, beamScale, beamScale);
+    }
+  });
+
   return (
     <group scale={scale}>
       <mesh position={[0, 0.45, 0]}>
@@ -71,10 +105,21 @@ export function ProceduralGift({
         <boxGeometry args={[0.18, 0.87, 0.93]} />
         <meshStandardMaterial color="#ffd36e" metalness={0.35} roughness={0.25} />
       </mesh>
-      <group
-        position={[0, unwrapped ? 1.25 : 0.92, unwrapped ? -0.35 : 0]}
-        rotation={[unwrapped ? -0.6 : 0, 0, 0]}
-      >
+
+      {/* Light beam rising from inside gift when opened */}
+      <mesh ref={beamRef} position={[0, 1.45, 0]} visible={false}>
+        <coneGeometry args={[0.75, 1.8, 24, 1, true]} />
+        <meshBasicMaterial
+          color="#ffd36e"
+          transparent
+          opacity={0.28}
+          blending={THREE.AdditiveBlending}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
+
+      <group ref={lidRef} position={[0, 0.92, 0]}>
         <mesh>
           <boxGeometry args={[0.98, 0.16, 0.98]} />
           <meshStandardMaterial color="#ff4fa3" roughness={0.35} />

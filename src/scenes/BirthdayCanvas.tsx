@@ -11,11 +11,14 @@ import {
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import type { StageId } from './sceneTypes';
+import { preloadCriticalModels, preloadModelsForStage } from './ModelWithFallback';
 import { HeroScene } from './HeroScene';
 import { StoryScenes } from './StoryScenes';
 import { CelebrationScene } from './CelebrationScene';
 import { LetterFrame3D } from './LetterFrame3D';
 import type { QualityTier } from '../hooks/useWebGLSupport';
+
+preloadCriticalModels();
 
 const CAMERA_PRESETS: Record<StageId, { pos: [number, number, number]; target: [number, number, number] }> = {
   hero: { pos: [0, 1.7, 7.1], target: [0, 0.25, 0] },
@@ -33,10 +36,11 @@ function ProgressBridge({
 }: {
   onProgress: (percent: number, active: boolean) => void;
 }) {
-  const { progress, active } = useProgress();
+  const { progress, active, loaded, total } = useProgress();
   useEffect(() => {
-    onProgress(progress, active);
-  }, [progress, active, onProgress]);
+    const effectivePercent = total > 0 && loaded >= total && !active ? 100 : progress;
+    onProgress(effectivePercent, active);
+  }, [progress, active, loaded, total, onProgress]);
   return null;
 }
 
@@ -163,6 +167,10 @@ export default function BirthdayCanvas({
 }: BirthdayCanvasProps) {
   const [runtimeQuality, setRuntimeQuality] = useState<QualityTier>(initialQuality);
   const [contextLost, setContextLost] = useState(false);
+
+  useEffect(() => {
+    preloadModelsForStage(stage);
+  }, [stage]);
   const isDarkRoomDim = stage === 'dark-room' && !lightsOn;
   const maxDpr = runtimeQuality === 'low' ? 1.25 : 2;
   const eventSource =

@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Float, Sparkles } from '@react-three/drei';
+import { easing } from 'maath';
 import * as THREE from 'three';
 import type { StageId } from './sceneTypes';
 import { ModelWithFallback } from './ModelWithFallback';
@@ -36,17 +37,84 @@ export function StoryScenes({
 }: StoryScenesProps) {
   const ghostRef = useRef<THREE.Group>(null);
   const giftRef = useRef<THREE.Group>(null);
+  const doorPivotRef = useRef<THREE.Group>(null);
+  const doorAngleRef = useRef(0);
+  const doorVelRef = useRef(0);
 
-  useFrame(({ clock }) => {
+  const bulbLightRef = useRef<THREE.PointLight>(null);
+  const bulbAmbientRef = useRef<THREE.PointLight>(null);
+  const bulbWarmupRef = useRef(lightsOn ? 1 : 0);
+  const [bulbEmissive, setBulbEmissive] = useState(lightsOn ? 1.5 : 0.15);
+  const prevLightsRef = useRef(lightsOn);
+
+  useEffect(() => {
+    if (lightsOn && !prevLightsRef.current) {
+      bulbWarmupRef.current = 0.01;
+    } else if (!lightsOn) {
+      bulbWarmupRef.current = 0;
+      setBulbEmissive(0.15);
+    }
+    prevLightsRef.current = lightsOn;
+  }, [lightsOn]);
+
+  useFrame(({ clock }, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
     const t = clock.elapsedTime;
+
+    // 3-flicker warm-up sequence for the bulb + room light ramp
+    if (stage === 'dark-room') {
+      let brightness = 0.1;
+      if (lightsOn) {
+        if (reducedMotion) {
+          bulbWarmupRef.current = 1;
+          brightness = 1;
+        } else {
+          bulbWarmupRef.current = Math.min(1, bulbWarmupRef.current + dt * 1.45);
+          const p = bulbWarmupRef.current;
+          // 3 distinct warm-up flickers before smooth ramp to 1.0
+          if (p < 0.16) brightness = 0.7;
+          else if (p < 0.28) brightness = 0.18;
+          else if (p < 0.42) brightness = 0.85;
+          else if (p < 0.54) brightness = 0.25;
+          else if (p < 0.68) brightness = 0.95;
+          else brightness = 0.4 + ((p - 0.68) / 0.32) * 0.6;
+        }
+      }
+      if (bulbLightRef.current) {
+        easing.damp(bulbLightRef.current, 'intensity', lightsOn ? brightness * 10 : 0.9, 0.06, dt);
+      }
+      if (bulbAmbientRef.current) {
+        easing.damp(bulbAmbientRef.current, 'intensity', lightsOn ? brightness * 4.5 : 0.2, 0.08, dt);
+      }
+      const nextEmissive = lightsOn ? 0.2 + brightness * 1.4 : 0.15;
+      if (Math.abs(nextEmissive - bulbEmissive) > 0.08) {
+        setBulbEmissive(nextEmissive);
+      }
+    }
+
+    // Spring-overshoot door swing around hinge pivot (~65° = -1.13 rad)
+    if (stage === 'empty-room' && doorPivotRef.current) {
+      const targetAngle = doorOpen ? -1.13 : 0;
+      if (reducedMotion) {
+        doorAngleRef.current = targetAngle;
+        doorVelRef.current = 0;
+      } else {
+        const stiffness = 95;
+        const damping = 9.5;
+        const force = (targetAngle - doorAngleRef.current) * stiffness;
+        doorVelRef.current = (doorVelRef.current + force * dt) * Math.exp(-damping * dt);
+        doorAngleRef.current += doorVelRef.current * dt;
+      }
+      doorPivotRef.current.rotation.y = doorAngleRef.current;
+    }
+
     if (ghostRef.current && !reducedMotion) {
       ghostRef.current.position.y = 0.65 + Math.sin(t * 2.1) * 0.18;
       ghostRef.current.rotation.y = Math.sin(t * 0.9) * 0.25;
     }
+
     if (giftRef.current && !reducedMotion) {
-      giftRef.current.rotation.y = giftUnwrapped ? t * 0.7 : Math.sin(t * 0.9) * 0.18;
-      const pulse = giftUnwrapped ? 1.08 : 1 + Math.max(0, Math.sin(t * 2.4)) * 0.04;
-      giftRef.current.scale.setScalar(pulse);
+      giftRef.current.rotation.y = giftUnwrapped ? t * 0.45 : Math.sin(t * 0.9) * 0.18;
     }
   });
 
@@ -54,10 +122,18 @@ export function StoryScenes({
     return (
       <group position={[0, -0.4, 0]}>
         <pointLight
+          ref={bulbLightRef}
           position={[0, 1.4, 0.8]}
           color={lightsOn ? '#ffd98e' : '#4a3f78'}
           intensity={lightsOn ? 9 : 0.9}
           distance={12}
+        />
+        <pointLight
+          ref={bulbAmbientRef}
+          position={[0, 0.2, 2.2]}
+          color="#ffe9c4"
+          intensity={lightsOn ? 4 : 0.2}
+          distance={16}
         />
         <mesh position={[0, 2.2, 0]}>
           <cylinderGeometry args={[0.025, 0.025, 1.8, 8]} />
@@ -70,7 +146,7 @@ export function StoryScenes({
             centerY
             position={[0, 0.85, 0]}
             emissiveTint={lightsOn ? '#ffcf6e' : '#2d244d'}
-            emissiveIntensity={lightsOn ? 1.5 : 0.15}
+            emissiveIntensity={bulbEmissive}
             onClick={onToggleLights}
             fallback={<ProceduralLightBulb lit={lightsOn} scale={1.15} />}
           />
@@ -99,10 +175,12 @@ export function StoryScenes({
             }
           />
         </group>
-        <group position={[-0.35, 0.05, 0.9]} rotation={[0, doorOpen ? -0.45 : 0, 0]}>
+        {/* Hinge pivot at left jamb x = -0.97 */}
+        <group ref={doorPivotRef} position={[-0.97, 0.05, 0.9]}>
           <ModelWithFallback
             url="/models/wooden-door.glb"
             targetSize={2.35}
+            position={[0.62, 0, 0]}
             onClick={onOpenDoor}
             fallback={<ProceduralDoor open={doorOpen} scale={1.05} />}
           />
@@ -140,7 +218,6 @@ export function StoryScenes({
     );
   }
 
-  // stage === 'gift'
   return (
     <group position={[0, -0.85, 0]}>
       <pointLight
@@ -153,22 +230,22 @@ export function StoryScenes({
         <cylinderGeometry args={[1.6, 1.75, 0.14, 48]} />
         <meshStandardMaterial color="#3c266e" metalness={0.65} roughness={0.3} />
       </mesh>
-      <group ref={giftRef} position={[0, 0, 0]}>
-        <ModelWithFallback
-          url="/models/gift-box.glb"
-          targetSize={2.1}
-          onClick={onUnwrapGift}
-          emissiveTint={giftUnwrapped ? '#ff4fa3' : '#000000'}
-          emissiveIntensity={giftUnwrapped ? 0.55 : 0}
-          fallback={<ProceduralGift scale={1.55} unwrapped={giftUnwrapped} />}
-        />
+      <group
+        ref={giftRef}
+        position={[0, 0, 0]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onUnwrapGift();
+        }}
+      >
+        <ProceduralGift scale={1.55} unwrapped={giftUnwrapped} reducedMotion={reducedMotion} />
       </group>
       {!reducedMotion && (
         <Sparkles
-          count={giftUnwrapped ? 75 : 40}
+          count={giftUnwrapped ? 85 : 40}
           scale={5.5}
-          size={giftUnwrapped ? 3.2 : 2}
-          speed={giftUnwrapped ? 1.1 : 0.4}
+          size={giftUnwrapped ? 3.5 : 2}
+          speed={giftUnwrapped ? 1.2 : 0.4}
           color={giftUnwrapped ? '#ff4fa3' : '#ffd36e'}
         />
       )}

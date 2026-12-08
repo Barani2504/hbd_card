@@ -82,6 +82,7 @@ export default function App() {
 
   const [gatePassed, setGatePassed] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
+  const [assetsReady, setAssetsReady] = useState(false);
   const [stage, setStage] = useState<StageId>(() =>
     effectiveForceParty ? 'celebration' : 'hero'
   );
@@ -138,9 +139,22 @@ export default function App() {
     setPrevMode(countdown.mode);
   }, [countdown.mode, prevMode, fireConfetti]);
 
-  const handleProgress = useCallback((percent: number) => {
+  const handleProgress = useCallback((percent: number, active: boolean) => {
     setLoadProgress((prev) => Math.max(prev, percent));
+    if (!active && percent >= 100) {
+      setAssetsReady(true);
+    }
   }, []);
+
+  // Fallback readiness if WebGL fails or an individual GLB errors out while Suspense settles
+  useEffect(() => {
+    if (!webglSupported || webglLost) {
+      setAssetsReady(true);
+      return;
+    }
+    const maxWait = window.setTimeout(() => setAssetsReady(true), 5000);
+    return () => window.clearTimeout(maxWait);
+  }, [webglSupported, webglLost]);
 
   const handleBegin = useCallback(
     async (startMuted: boolean) => {
@@ -254,8 +268,8 @@ export default function App() {
         <div className="aurora-blob aurora-blob-3" />
       </div>
 
-      {/* 3D WebGL Canvas (lazy-loaded after gesture gate, with graceful 2D fallback) */}
-      {webglSupported && !webglLost && gatePassed ? (
+      {/* 3D WebGL Canvas (mounted behind LoaderGate so useProgress tracks real GLB loading) */}
+      {webglSupported && !webglLost ? (
         <CanvasErrorBoundary fallback={fallback2d}>
           <Suspense fallback={fallback2d}>
             <LazyBirthdayCanvas
@@ -410,6 +424,7 @@ export default function App() {
           <LoaderGate
             name={config.name}
             progress={loadProgress}
+            assetsReady={assetsReady}
             webglSupported={webglSupported}
             onBegin={handleBegin}
           />
