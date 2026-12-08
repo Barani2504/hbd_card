@@ -131,19 +131,41 @@ export function useCoarseCardMode(options: {
     (onChange: () => void) => {
       const unsub = subscribeNoop(onChange);
       if (targetMs === null || typeof window === 'undefined') return unsub;
-      const diff = targetMs - Date.now();
       let timeoutId: number | null = null;
-      if (diff > 0 && diff < 2147483647) {
-        timeoutId = window.setTimeout(onChange, diff + 50);
-      }
-      const onVis = () => {
-        if (!document.hidden) onChange();
+      const schedule = () => {
+        const remaining = targetMs - Date.now();
+        if (remaining <= 0) {
+          onChange();
+          return;
+        }
+        // Clamp to 32-bit timer max and re-check if timer wakes slightly early
+        const delay = Math.min(2147483600, Math.max(25, remaining + 25));
+        timeoutId = window.setTimeout(() => {
+          if (Date.now() >= targetMs) {
+            onChange();
+          } else {
+            schedule();
+          }
+        }, delay);
       };
-      document.addEventListener('visibilitychange', onVis);
+      schedule();
+      const onWake = () => {
+        if (!document.hidden) {
+          if (Date.now() >= targetMs) {
+            onChange();
+          } else {
+            if (timeoutId !== null) window.clearTimeout(timeoutId);
+            schedule();
+          }
+        }
+      };
+      document.addEventListener('visibilitychange', onWake);
+      window.addEventListener('focus', onWake);
       return () => {
         unsub();
         if (timeoutId !== null) window.clearTimeout(timeoutId);
-        document.removeEventListener('visibilitychange', onVis);
+        document.removeEventListener('visibilitychange', onWake);
+        window.removeEventListener('focus', onWake);
       };
     },
     [targetMs]

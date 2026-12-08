@@ -226,18 +226,24 @@ test.describe('Audit Upgrade Verification', () => {
     await context.close();
   });
 
-  test('unlocks card automatically at 12:00 AM IST on December 12, 2026', async ({ browser }) => {
+  test('unlocks card automatically at exact 12:00 AM IST on December 12, 2026', async ({ browser }) => {
     const ctx = await browser.newContext({ serviceWorkers: 'block' });
     const page = await ctx.newPage();
-    // 6 seconds before 12:00 AM IST on 2026-12-12 (= 2026-12-11T18:29:54.000Z)
-    await page.clock.install({ time: new Date('2026-12-11T18:29:54.000Z') });
+    // Install paused/slow-safe clock 10 seconds before 12:00 AM IST on 2026-12-12
+    await page.clock.install({ time: new Date('2026-12-11T18:29:50.000Z') });
     await page.goto('http://127.0.0.1:4173/');
 
     await expect(page.getByRole('timer')).toBeVisible();
-    await expect(page.getByRole('heading', { name: /A little magic for Friend/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Begin the Story/i })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: /Birthday story progress/i })).toHaveCount(0);
 
-    // Cross midnight IST -> countdown automatically switches to birthday celebration headline!
-    await page.clock.fastForward(8000);
+    // Pause right at 23:59:59.000 IST (18:29:59.000Z) -> must still be locked!
+    await page.clock.pauseAt(new Date('2026-12-11T18:29:59.000Z'));
+    await expect(page.getByRole('timer')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Begin the Story/i })).toHaveCount(0);
+
+    // Advance across exact 12:00:00 AM IST boundary (18:30:00.050Z) -> card unlocks immediately!
+    await page.clock.fastForward(1100);
     await expect(page.getByRole('heading', { name: /Happy 30th Birthday, Friend/i })).toBeVisible();
     await expect(page.getByRole('timer')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Begin the Story/i })).toBeVisible();

@@ -49,7 +49,7 @@ async function exploreAllChapters(page: import('@playwright/test').Page) {
 }
 
 test.describe('Happy Birthday Card', () => {
-  test('starts directly on Timer page with no loader screen and keeps story unlocked for testing before Dec 12 2026 12 AM IST', async ({
+  test('starts directly on Timer page with no loader screen and locks card before Dec 12 2026 12 AM IST', async ({
     page,
   }) => {
     await page.clock.install({ time: new Date('2026-12-09T12:00:00+05:30') });
@@ -59,11 +59,12 @@ test.describe('Happy Birthday Card', () => {
     await expect(page.getByRole('button', { name: /Tap to Begin/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Continue Muted/i })).toHaveCount(0);
 
-    // Timer HUD visible (test mode query/hash ignored — still countdown mode) while unlocked for testing
+    // Timer page visible and Story/Stepper locked (test mode query/hash ignored)
     await expect(page.getByRole('timer')).toBeVisible();
     await expect(page.getByText(/more sleeps to go/i)).toBeVisible();
-    await expect(page.getByRole('button', { name: /Begin the Story/i })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: /Birthday story progress/i })).toBeVisible();
+    await expect(page.getByText(/Card unlocks automatically when timer reaches/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Begin the Story/i })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: /Birthday story progress/i })).toHaveCount(0);
   });
 
   test('unlocks full story when timer completes, plays Magale.mp3 on blowout, and signs Your Dear Friend, Bob', async ({

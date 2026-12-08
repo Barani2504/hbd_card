@@ -106,9 +106,7 @@ export default function App() {
     forceParty: false,
   });
 
-  // Temporarily false for user testing; set to true after confirmation to re-lock until countdown ends.
-  const TIMER_LOCK_ENABLED = false;
-  const isTimerLocked = TIMER_LOCK_ENABLED && countdown.mode === 'countdown';
+  const isTimerLocked = countdown.mode === 'countdown';
   const activeStage: StageId = isTimerLocked ? 'hero' : stage;
 
   const { resolvedTheme, toggleTheme } = useTheme(config.theme);
