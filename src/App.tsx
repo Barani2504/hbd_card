@@ -106,7 +106,9 @@ export default function App() {
     forceParty: false,
   });
 
-  const isTimerLocked = countdown.mode === 'countdown';
+  // Temporarily false for user testing; set to true after confirmation to re-lock until countdown ends.
+  const TIMER_LOCK_ENABLED = false;
+  const isTimerLocked = TIMER_LOCK_ENABLED && countdown.mode === 'countdown';
   const activeStage: StageId = isTimerLocked ? 'hero' : stage;
 
   const { resolvedTheme, toggleTheme } = useTheme(config.theme);
@@ -479,6 +481,7 @@ export default function App() {
                 timeZone={config.timezone}
                 forceParty={false}
                 countdown={countdown}
+                timerLocked={isTimerLocked}
                 lightsOn={lightsOn}
                 doorOpen={doorOpen}
                 giftUnwrapped={giftUnwrapped}

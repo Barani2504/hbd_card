@@ -67,7 +67,7 @@ export const baseCardConfig: CardConfig = {
   timezone: import.meta.env.VITE_TIMEZONE?.trim() || 'Asia/Kolkata',
   message: import.meta.env.VITE_MESSAGE?.trim() || DEFAULT_MESSAGE,
   scrollMessage: import.meta.env.VITE_SCROLL_MESSAGE?.trim() || DEFAULT_SCROLL_MESSAGE,
-  photoUrl: import.meta.env.VITE_PHOTO_URL?.trim() || '',
+  photoUrl: import.meta.env.VITE_PHOTO_URL?.trim() || '/birthday-photo.jpg',
   theme: parseTheme(import.meta.env.VITE_THEME?.trim()),
 };
 

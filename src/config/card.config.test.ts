@@ -13,7 +13,7 @@ describe('card.config', () => {
     expect(baseCardConfig.senderName).toBe('Your Dear Friend, Bob');
     expect(baseCardConfig.birthdayDate).toBe('2026-12-12');
     expect(baseCardConfig.timezone).toBe('Asia/Kolkata');
-    expect(baseCardConfig.photoUrl).toBe('');
+    expect(baseCardConfig.photoUrl).toBe('/birthday-photo.jpg');
   });
 
   it('merges runtime JSON overrides cleanly without preview bypasses', () => {

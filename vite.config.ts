@@ -19,12 +19,12 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg', 'og-image.png', 'icons/*.png', 'draco/*'],
-        workbox: {
-          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-          // Precache ONLY app shell + critical hero GLBs; runtime-cache remaining GLBs and audio
-          globPatterns: [
-            '**/*.{js,css,html,svg,png,woff2,wasm}',
+          includeAssets: ['favicon.svg', 'og-image.png', 'birthday-photo.jpg', 'icons/*.png', 'draco/*'],
+          workbox: {
+            maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+            // Precache ONLY app shell + critical hero GLBs; runtime-cache remaining GLBs and audio
+            globPatterns: [
+              '**/*.{js,css,html,svg,png,jpg,woff2,wasm}',
             'models/gift-box.glb',
             'models/air-balloons.glb',
             'models/crown.glb',

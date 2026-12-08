@@ -234,11 +234,12 @@ test.describe('Audit Upgrade Verification', () => {
     await page.goto('http://127.0.0.1:4173/');
 
     await expect(page.getByRole('timer')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Begin the Story/i })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /A little magic for Friend/i })).toBeVisible();
 
-    // Cross midnight IST -> card automatically unlocks and reveals!
+    // Cross midnight IST -> countdown automatically switches to birthday celebration headline!
     await page.clock.fastForward(8000);
     await expect(page.getByRole('heading', { name: /Happy 30th Birthday, Friend/i })).toBeVisible();
+    await expect(page.getByRole('timer')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Begin the Story/i })).toBeVisible();
     await expect(page.getByRole('navigation', { name: /Birthday story progress/i })).toBeVisible();
     await ctx.close();
