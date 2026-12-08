@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import { resolveRuntimeConfig } from './config/card.config';
@@ -346,94 +346,104 @@ export default function App() {
       {/* Main Stage UI */}
       <main className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between px-4 pb-5 pt-2 sm:px-6 sm:pb-7">
         <AnimatePresence mode="wait">
-          {(stage === 'hero' ||
-            stage === 'dark-room' ||
-            stage === 'empty-room' ||
-            stage === 'hallway' ||
-            stage === 'gift') && (
-            <StoryOverlay
-              stage={stage}
-              name={config.name}
-              nickname={config.nickname}
-              birthdayDate={config.birthdayDate}
-              birthYear={config.birthYear}
-              timeZone={config.timezone}
-              forceParty={effectiveForceParty}
-              countdown={countdown}
-              lightsOn={lightsOn}
-              doorOpen={doorOpen}
-              giftUnwrapped={giftUnwrapped}
-              reducedMotion={reducedMotion}
-              onStartStory={() => {
-                audio.playSfx('chime');
-                goToStage('dark-room');
-              }}
-              onSkipToCelebration={() => {
-                setFlamesLit(true);
-                goToStage('celebration');
-                fireConfetti();
-              }}
-              onNext={goNext}
-              onBack={goBack}
-              onToggleLights={handleToggleLights}
-              onOpenDoor={handleOpenDoor}
-              onReturnInside={handleReturnInside}
-              onUnwrapGift={handleUnwrapGift}
-            />
-          )}
+          <motion.div
+            key={stage}
+            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -10 }}
+            transition={{ duration: 0.2 }}
+            className="pointer-events-none flex flex-1 flex-col"
+          >
+            {(stage === 'hero' ||
+              stage === 'dark-room' ||
+              stage === 'empty-room' ||
+              stage === 'hallway' ||
+              stage === 'gift') && (
+              <StoryOverlay
+                stage={stage}
+                name={config.name}
+                nickname={config.nickname}
+                birthdayDate={config.birthdayDate}
+                birthYear={config.birthYear}
+                timeZone={config.timezone}
+                forceParty={effectiveForceParty}
+                countdown={countdown}
+                lightsOn={lightsOn}
+                doorOpen={doorOpen}
+                giftUnwrapped={giftUnwrapped}
+                reducedMotion={reducedMotion}
+                onStartStory={() => {
+                  audio.playSfx('chime');
+                  goToStage('dark-room');
+                }}
+                onSkipToCelebration={() => {
+                  setFlamesLit(true);
+                  goToStage('celebration');
+                  fireConfetti();
+                }}
+                onNext={goNext}
+                onBack={goBack}
+                onToggleLights={handleToggleLights}
+                onOpenDoor={handleOpenDoor}
+                onReturnInside={handleReturnInside}
+                onUnwrapGift={handleUnwrapGift}
+              />
+            )}
 
-          {stage === 'celebration' && (
-            <CelebrationOverlay
-              name={config.name}
-              birthYear={config.birthYear}
-              birthdayDate={config.birthdayDate}
-              timeZone={config.timezone}
-              forceParty={effectiveForceParty}
-              countdown={countdown}
-              flamesLit={flamesLit}
-              blowStatus={blowDetector.status}
-              micLevel={blowDetector.level}
-              reducedMotion={reducedMotion}
-              onStartMicBlow={blowDetector.startListening}
-              onTapBlow={handleBlowOut}
-              onRelight={() => {
-                setFlamesLit(true);
-                blowDetector.reset();
-                audio.playSfx('chime');
-              }}
-              onBurstConfetti={fireConfetti}
-              onOpenFlowerCrown={() => setFlowerCrownOpen(true)}
-              onBack={goBack}
-              onContinueToLetter={() => goToStage('letter')}
-            />
-          )}
+            {stage === 'celebration' && (
+              <CelebrationOverlay
+                name={config.name}
+                birthYear={config.birthYear}
+                birthdayDate={config.birthdayDate}
+                timeZone={config.timezone}
+                forceParty={effectiveForceParty}
+                countdown={countdown}
+                flamesLit={flamesLit}
+                blowStatus={blowDetector.status}
+                micLevel={blowDetector.level}
+                reducedMotion={reducedMotion}
+                onStartMicBlow={blowDetector.startListening}
+                onTapBlow={handleBlowOut}
+                onRelight={() => {
+                  setFlamesLit(true);
+                  blowDetector.reset();
+                  audio.playSfx('chime');
+                }}
+                onBurstConfetti={fireConfetti}
+                onOpenFlowerCrown={() => setFlowerCrownOpen(true)}
+                onBack={goBack}
+                onContinueToLetter={() => goToStage('letter')}
+              />
+            )}
 
-          {stage === 'letter' && (
-            <LetterOverlay
-              name={config.name}
-              nickname={config.nickname}
-              message={config.message}
-              scrollMessage={config.scrollMessage}
-              photoUrl={config.photoUrl}
-              reducedMotion={reducedMotion}
-              onBack={goBack}
-              onNext={() => goToStage('finale')}
-            />
-          )}
+            {stage === 'letter' && (
+              <LetterOverlay
+                name={config.name}
+                nickname={config.nickname}
+                message={config.message}
+                scrollMessage={config.scrollMessage}
+                photoUrl={config.photoUrl}
+                webglActive={webglSupported && !webglLost}
+                reducedMotion={reducedMotion}
+                onBack={goBack}
+                onNext={() => goToStage('finale')}
+              />
+            )}
 
-          {stage === 'finale' && (
-            <FinaleOverlay
-              name={config.name}
-              countdown={countdown}
-              reducedMotion={reducedMotion}
-              onMakeWish={() => {
-                setFlamesLit(true);
-                fireConfetti();
-              }}
-              onReplay={handleReplay}
-              onOpenFlowerCrown={() => setFlowerCrownOpen(true)}
-            />
-          )}
+            {stage === 'finale' && (
+              <FinaleOverlay
+                name={config.name}
+                countdown={countdown}
+                reducedMotion={reducedMotion}
+                onMakeWish={() => {
+                  setFlamesLit(true);
+                  fireConfetti();
+                }}
+                onReplay={handleReplay}
+                onOpenFlowerCrown={() => setFlowerCrownOpen(true)}
+              />
+            )}
+          </motion.div>
         </AnimatePresence>
       </main>
 

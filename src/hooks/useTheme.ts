@@ -32,17 +32,29 @@ export function useTheme(initialMode: ThemeMode = 'auto') {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (preference === 'auto') {
-      root.removeAttribute('data-theme');
+    // Always apply the resolved theme attribute so CSS tokens and @custom-variant dark stay in sync
+    root.setAttribute('data-theme', resolvedTheme);
+
+    const themeColor = resolvedTheme === 'dark' ? '#1a0b3b' : '#fff3f8';
+    const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    if (metas.length > 0) {
+      metas.forEach((m) => {
+        m.removeAttribute('media');
+        m.setAttribute('content', themeColor);
+      });
     } else {
-      root.setAttribute('data-theme', preference);
+      const meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      meta.content = themeColor;
+      document.head.appendChild(meta);
     }
+
     try {
       localStorage.setItem(STORAGE_KEY, preference);
     } catch {
       // ignore
     }
-  }, [preference]);
+  }, [preference, resolvedTheme]);
 
   const toggleTheme = useCallback(() => {
     setPreference((prev) => {

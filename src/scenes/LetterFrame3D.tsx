@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useThree } from '@react-three/fiber';
 import { Float, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { ProceduralCrown } from './ProceduralFallbacks';
@@ -12,6 +13,10 @@ export function LetterFrame3D({
   reducedMotion: boolean;
 }) {
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  const { size } = useThree();
+  const isDesktop = size.width >= 768;
+  // Position 3D frame in the left column on desktop and top-center window on mobile
+  const framePos: [number, number, number] = isDesktop ? [-1.85, 0.25, -0.3] : [0, 0.85, -0.4];
 
   useEffect(() => {
     const trimmed = photoUrl.trim();
@@ -52,15 +57,15 @@ export function LetterFrame3D({
 
   if (!texture) {
     return (
-      <group position={[2.2, 0.3, -1.5]}>
+      <group position={framePos}>
         <Float speed={reducedMotion ? 0 : 1.3} floatIntensity={reducedMotion ? 0 : 0.45}>
           <ModelWithFallback
             url="/models/crown.glb"
-            targetSize={1.4}
+            targetSize={1.55}
             centerY
             position={[0, 0.2, 0]}
-            rotation={[0.25, -0.35, 0]}
-            fallback={<ProceduralCrown scale={1.0} />}
+            rotation={[0.25, 0.35, 0]}
+            fallback={<ProceduralCrown scale={1.05} />}
           />
         </Float>
         {!reducedMotion && (
@@ -71,9 +76,9 @@ export function LetterFrame3D({
   }
 
   return (
-    <group position={[0, 0.25, -0.5]}>
+    <group position={framePos}>
       <Float speed={reducedMotion ? 0 : 1.4} floatIntensity={reducedMotion ? 0 : 0.35}>
-        <group rotation={[0.05, -0.18, 0.03]}>
+        <group rotation={[0.05, 0.18, -0.02]}>
           {/* Gold glass frame */}
           <mesh position={[0, 0, -0.04]}>
             <boxGeometry args={[2.15, 2.55, 0.08]} />

@@ -7,6 +7,7 @@ interface LetterOverlayProps {
   message: string;
   scrollMessage: string;
   photoUrl: string;
+  webglActive: boolean;
   reducedMotion: boolean;
   onBack: () => void;
   onNext: () => void;
@@ -18,6 +19,7 @@ export function LetterOverlay({
   message,
   scrollMessage,
   photoUrl,
+  webglActive,
   reducedMotion,
   onBack,
   onNext,
@@ -27,16 +29,21 @@ export function LetterOverlay({
     .map((p) => p.trim())
     .filter(Boolean);
 
+  // Show photo once: inside the 3D frame when WebGL is active, or inline when in 2D fallback
+  const showInlinePhoto = Boolean(photoUrl) && !webglActive;
+
   return (
     <motion.section
-      key="letter-ui"
       initial={reducedMotion ? false : { opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={reducedMotion ? undefined : { opacity: 0, y: -14 }}
-      className="pointer-events-none flex flex-1 flex-col items-center justify-center py-4"
+      transition={{ duration: 0.25 }}
+      className="pointer-events-none flex flex-1 flex-col justify-end pt-[38dvh] md:grid md:grid-cols-12 md:items-center md:gap-6 md:pt-2"
     >
-      <article className="pointer-events-auto glass-panel flex max-h-[72dvh] w-full max-w-xl flex-col p-6 sm:p-8">
-        <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="hidden md:block md:col-span-6" aria-hidden="true" />
+
+      <article className="pointer-events-auto glass-panel flex max-h-[54dvh] w-full flex-col rounded-t-3xl rounded-b-2xl p-5 sm:p-7 md:col-span-6 md:max-h-[74dvh] md:rounded-3xl">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">
               Birthday Note
@@ -49,8 +56,8 @@ export function LetterOverlay({
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto pr-1 text-left text-sm leading-relaxed text-[var(--fg)] sm:text-base">
-          {photoUrl && (
-            <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-black/15">
+          {showInlinePhoto && (
+            <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-media)]">
               <img
                 src={photoUrl}
                 alt={`Birthday keepsake portrait for ${name}`}
@@ -60,7 +67,7 @@ export function LetterOverlay({
             </div>
           )}
 
-          <p className="rounded-2xl border border-[var(--line)] bg-white/10 p-4 font-medium italic">
+          <p className="rounded-2xl border border-[var(--line)] bg-[var(--surface-subtle)] p-4 font-medium italic">
             “{message}”
           </p>
 
@@ -71,7 +78,7 @@ export function LetterOverlay({
           ))}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4">
           <button
             type="button"
             onClick={onBack}

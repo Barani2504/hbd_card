@@ -1,12 +1,17 @@
 @import 'tailwindcss';
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
   --bg1: #fff3f8;
   --bg2: #e4dbff;
   --fg: #241447;
   --muted: #5a4985;
-  --glass: rgba(255, 255, 255, 0.82);
-  --glass-strong: rgba(255, 255, 255, 0.92);
+  --glass: rgba(255, 255, 255, 0.84);
+  --glass-strong: rgba(255, 255, 255, 0.94);
+  --surface-subtle: rgba(120, 80, 200, 0.08);
+  --surface-track: rgba(36, 20, 71, 0.14);
+  --surface-scrim: rgba(18, 10, 38, 0.56);
+  --surface-media: rgba(36, 20, 71, 0.08);
   --line: rgba(120, 80, 200, 0.24);
   --accent-a: #e62e84;
   --accent-b: #6844f5;
@@ -21,8 +26,12 @@
   --bg2: #240c4b;
   --fg: #ffffff;
   --muted: #cec4ef;
-  --glass: rgba(22, 13, 48, 0.62);
-  --glass-strong: rgba(26, 15, 58, 0.85);
+  --glass: rgba(22, 13, 48, 0.72);
+  --glass-strong: rgba(26, 15, 58, 0.9);
+  --surface-subtle: rgba(255, 255, 255, 0.08);
+  --surface-track: rgba(255, 255, 255, 0.14);
+  --surface-scrim: rgba(6, 3, 18, 0.72);
+  --surface-media: rgba(0, 0, 0, 0.35);
   --line: rgba(255, 255, 255, 0.18);
   --accent-a: #ff4fa3;
   --accent-b: #8a6eff;
@@ -30,24 +39,6 @@
   --accent-d: #55d8ff;
   --shadow-glow: 0 24px 70px -18px rgba(124, 92, 255, 0.55);
   color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg1: #090518;
-    --bg2: #240c4b;
-    --fg: #ffffff;
-    --muted: #cec4ef;
-    --glass: rgba(22, 13, 48, 0.62);
-    --glass-strong: rgba(26, 15, 58, 0.85);
-    --line: rgba(255, 255, 255, 0.18);
-    --accent-a: #ff4fa3;
-    --accent-b: #8a6eff;
-    --accent-c: #ffb84d;
-    --accent-d: #55d8ff;
-    --shadow-glow: 0 24px 70px -18px rgba(124, 92, 255, 0.55);
-    color-scheme: dark;
-  }
 }
 
 * {
@@ -120,6 +111,14 @@ body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--shadow-glow);
+}
+
+.glass-heading {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .glass-pill {

@@ -77,7 +77,7 @@ export function CelebrationOverlay({
           )}
         </div>
 
-        <h2 className="glass-pill px-6 py-2.5 text-2xl font-extrabold leading-tight sm:text-4xl">
+        <h2 className="glass-heading rounded-3xl px-6 py-2.5 text-2xl font-extrabold leading-tight sm:text-4xl">
           Happy {countdown.ageOrdinal ? `${countdown.ageOrdinal} ` : ''}Birthday,{' '}
           <span className="gradient-text">{name}</span>!
         </h2>
@@ -107,7 +107,7 @@ export function CelebrationOverlay({
               <span>Listening for breath…</span>
               <span>{Math.round(micLevel * 100)}%</span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-black/15 dark:bg-white/10">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-track)]">
               <div
                 className="h-full rounded-full transition-all duration-75"
                 style={{

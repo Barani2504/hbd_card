@@ -44,7 +44,7 @@ export function LoaderGate({
         </p>
 
         <div
-          className="mb-6 h-2.5 w-full overflow-hidden rounded-full bg-black/15 dark:bg-white/10"
+          className="mb-6 h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-track)]"
           role="progressbar"
           aria-valuenow={isReady ? 100 : displayProgress}
           aria-valuemin={0}

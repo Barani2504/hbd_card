@@ -132,7 +132,7 @@ export function FinaleOverlay({
         <span className="glass-pill inline-block px-4 py-1 text-xs font-semibold uppercase tracking-[0.15em] text-[var(--fg)]">
           ✦ Make a Birthday Wish
         </span>
-        <h2 className="glass-pill mt-3 px-6 py-2.5 text-2xl font-extrabold sm:text-4xl">
+        <h2 className="glass-heading mt-3 rounded-3xl px-6 py-2.5 text-2xl font-extrabold sm:text-4xl">
           Here’s to your best year yet, <span className="gradient-text">{name}</span>
         </h2>
       </div>
@@ -201,7 +201,7 @@ export function FinaleOverlay({
 
       {creditsOpen && (
         <div
-          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
+          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[var(--surface-scrim)] p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-labelledby="credits-title"
@@ -228,7 +228,7 @@ export function FinaleOverlay({
               {MODEL_CREDITS.map((item) => (
                 <li
                   key={item.title}
-                  className="rounded-xl border border-[var(--line)] bg-white/5 p-3"
+                  className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3"
                 >
                   <a
                     href={item.url}
@@ -241,7 +241,7 @@ export function FinaleOverlay({
                   by {item.author} · <span className="font-medium">{item.license}</span>
                 </li>
               ))}
-              <li className="rounded-xl border border-[var(--line)] bg-white/5 p-3">
+              <li className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3">
                 <strong className="text-[var(--fg)]">Audio</strong>: Synthesized locally via Web
                 Audio API (CC0 / procedural).
               </li>

@@ -12,7 +12,7 @@ function AnimatedDigit({
   reducedMotion: boolean;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--line)] bg-white/10 px-2 py-3 sm:px-3 sm:py-4">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--surface-subtle)] px-2 py-3 sm:px-3 sm:py-4">
       <div className="relative h-10 overflow-hidden sm:h-12">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
